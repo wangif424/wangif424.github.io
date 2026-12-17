@@ -4,6 +4,11 @@ updated: 2026-12-17
 ---
 这里是wangif424
 
+![](https://api.jerryz.com.cn/practice?id=521283&card_width=1000)
+[![](https://cfrating.baoshuo.dev/rating?username=wangif424)](https://codeforces.com/profile/wangif424)
+
+[![](https://atrating.baoshuo.dev/rating?username=wangif424)](https://atcoder.jp/users/wangif424)
+
 ## 获奖经历
 
 - CSP-J-2021 二等奖(96pts)
