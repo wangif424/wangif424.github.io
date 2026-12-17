@@ -8,10 +8,6 @@ wangif424
 
 [![](https://atrating.baoshuo.dev/rating?username=wangif424)](https://atcoder.jp/users/wangif424)
 
-## 友链
-
-[deyu](https://leiyuhao606.github.io/)
-
 ## 获奖经历
 
 - CSP-J-2021 二等奖(96pts)
