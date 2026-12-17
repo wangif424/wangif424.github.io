@@ -1,18 +1,27 @@
 [
   {
     "label": "GitHub",
-    "url": "https://github.com/wangif424"
+    "url": "https://github.com/wangif424",
+    "group": "follow"
   },
   {
     "label": "Codeforces",
-    "url": "https://codeforces.com/profile/wangif424"
+    "url": "https://codeforces.com/profile/wangif424",
+    "group": "follow"
   },
   {
     "label": "AtCoder",
-    "url": "https://atcoder.jp/users/wangif424"
+    "url": "https://atcoder.jp/users/wangif424",
+    "group": "follow"
   },
   {
     "label": "deyu",
-    "url": "https://leiyuhao606.github.io/"
+    "url": "https://leiyuhao606.github.io/",
+    "group": "follow"
+  },
+  {
+    "label": "分组测试友链",
+    "url": "https://example.com/group-test",
+    "group": "friends"
   }
 ]
