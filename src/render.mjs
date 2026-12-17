@@ -74,6 +74,7 @@ ${ogUrlTag}
   <nav class="nav">
     <a href="${base}/">文章</a>
     <a href="${base}/tags/">标签</a>
+    <a href="${base}/profile/">个人主页</a>
     <a href="${base}/rss.xml">RSS</a>
     <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深浅色主题" title="切换深浅色主题">◐</button>
   </nav>
@@ -247,8 +248,40 @@ export function renderTag({ config, tag }) {
   return page({ config, title: '#' + tag.name, canonicalPath: '/tags/' + tag.slug + '/', body });
 }
 
-export function renderAdmin({ config }) {
-  const body = `<section class="admin">
+export function renderProfile({ config, profile }) {
+  const content = profile.format === 'html'
+    ? '<iframe class="html-post" id="html-post" title="' + escapeHtml(profile.title) + '" sandbox="allow-scripts allow-forms allow-popups" srcdoc="' + escapeHtml(profile.html) + '"></iframe>' +
+      '<p class="html-post-note">个人主页的 HTML 内容在隔离的沙盒 iframe 中渲染，其中的脚本无法访问博客本身的数据。</p>'
+    : '<div class="prose">' + profile.html + '</div>';
+
+  const updated = profile.updated
+    ? '<span aria-hidden="true">·</span><time datetime="' + escapeHtml(profile.updated) + '">更新于 ' + escapeHtml(profile.updated) + '</time>'
+    : '';
+
+  const body = '<div class="post-layout">' +
+    '<article class="post">' +
+      '<header class="post-header">' +
+        '<h1>' + escapeHtml(profile.title) + '</h1>' +
+        '<div class="post-meta"><span>' + escapeHtml(config.author || '') + '</span>' + updated + '</div>' +
+      '</header>' +
+      content +
+    '</article>' +
+  '</div>';
+
+  return page({
+    config,
+    title: profile.title,
+    description: profile.summary || config.siteDescription,
+    canonicalPath: '/profile/',
+    body
+  });
+}
+
+export function renderAdmin({ config, profile }) {
+  const base = config.basePath || '';
+  const profileData = profile || { format: 'md', title: '个人主页', content: '' };
+  const body = `<script>window.BLOG_PROFILE = ${safeJson({ format: profileData.format, title: profileData.title, content: profileData.content })};</script>
+<section class="admin">
   <h1>控制面板</h1>
   <p class="admin-hint">发布文章、删除文章和管理评论都需要 RSA 私钥签名验证。私钥只在你的浏览器内存中使用，不会上传到任何服务器。</p>
 
@@ -339,6 +372,51 @@ export function renderAdmin({ config }) {
   </div>
 
   <div class="card">
+    <h2><span class="step">3</span>个人主页</h2>
+    <p class="hint">这里的内容会显示在 <a href="${base}/profile/">/profile/</a> 页面，保存同样需要私钥签名。</p>
+    <form id="profile-form" autocomplete="off">
+      <div class="grid-2">
+        <div class="field">
+          <label for="profile-title">页面标题</label>
+          <input type="text" id="profile-title" maxlength="120" value="个人主页">
+        </div>
+        <div class="field">
+          <label for="profile-format">格式</label>
+          <select id="profile-format">
+            <option value="md">Markdown</option>
+            <option value="html">HTML</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>内容来源</label>
+        <div class="tabs" data-tabs="profile-content">
+          <button type="button" class="tab active" data-tab="text">文本框输入</button>
+          <button type="button" class="tab" data-tab="file">本地文件</button>
+        </div>
+        <div class="tab-panel active" data-panel="text">
+          <textarea id="profile-content" rows="14" spellcheck="false" placeholder="介绍一下自己…"></textarea>
+        </div>
+        <div class="tab-panel" data-panel="file">
+          <label class="dropzone" id="profile-dropzone">
+            <input type="file" id="profile-file" accept=".md,.markdown,.html,.htm,.txt,text/markdown,text/html,text/plain">
+            <span id="profile-dropzone-text">点击选择或拖入 .md / .html / .txt 文件</span>
+          </label>
+        </div>
+      </div>
+      <div class="form-foot">
+        <span class="counter" id="profile-counter"></span>
+        <div class="btn-group">
+          <button type="button" class="btn ghost" id="profile-preview-btn">预览</button>
+          <button type="submit" class="btn" id="profile-submit">签名并保存</button>
+        </div>
+      </div>
+      <div class="notice" id="profile-status" hidden></div>
+    </form>
+    <div class="preview" id="profile-preview" hidden></div>
+  </div>
+
+  <div class="card">
     <h2>文章管理</h2>
     <div class="admin-list" id="post-admin-list"><p class="hint">加载中…</p></div>
   </div>
@@ -386,7 +464,8 @@ export function renderRss({ config, posts }) {
 export function renderSitemap({ config, posts, tagList }) {
   const urls = [
     { path: '/', priority: '1.0' },
-    { path: '/tags/', priority: '0.5' }
+    { path: '/tags/', priority: '0.5' },
+    { path: '/profile/', priority: '0.7' }
   ]
     .concat(posts.map((p) => ({ path: p.url, priority: '0.8', lastmod: p.date })))
     .concat(tagList.map((t) => ({ path: '/tags/' + t.slug + '/', priority: '0.4' })));

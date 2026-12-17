@@ -13,6 +13,7 @@ import {
   renderTagsIndex,
   renderTag,
   renderAdmin,
+  renderProfile,
   render404,
   renderRss,
   renderSitemap,
@@ -22,6 +23,7 @@ import {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
 const POSTS_DIR = path.join(ROOT, 'posts');
+const PAGES_DIR = path.join(ROOT, 'pages');
 const STATIC_DIR = path.join(ROOT, 'src', 'static');
 const SLUG_RE = /^[a-z0-9][a-z0-9-_]*$/;
 
@@ -179,6 +181,42 @@ async function loadPosts() {
   return posts;
 }
 
+async function loadProfile() {
+  for (const [name, format] of [['profile.md', 'md'], ['profile.html', 'html']]) {
+    const full = path.join(PAGES_DIR, name);
+    let raw;
+    try {
+      raw = await fs.readFile(full, 'utf8');
+    } catch {
+      continue;
+    }
+    let data = {};
+    let content = raw;
+    try {
+      const parsed = matter(raw);
+      data = parsed.data || {};
+      content = parsed.content;
+    } catch (err) {
+      console.warn('[warn] 个人主页 frontmatter 解析失败，按无 frontmatter 处理: ' + err.message);
+    }
+    const stat = await fs.stat(full);
+    return {
+      format,
+      title: data.title ? String(data.title).trim() : '个人主页',
+      summary: data.summary ? String(data.summary).trim() : '',
+      content,
+      updated: dateLabel(normalizeDate(data.updated || data.date, stat.mtime))
+    };
+  }
+  return {
+    format: 'md',
+    title: '个人主页',
+    summary: '',
+    content: '还没有填写个人主页。可以在控制面板里写点什么。',
+    updated: ''
+  };
+}
+
 async function writeDist(relPath, content) {
   const target = path.join(DIST, relPath);
   await fs.mkdir(path.dirname(target), { recursive: true });
@@ -250,8 +288,17 @@ async function main() {
     await writeDist('tags/' + tag.slug + '/index.html', renderTag({ config, tag }));
   }
 
+  // 个人主页
+  const profile = await loadProfile();
+  if (profile.format === 'md') {
+    profile.html = createMarked([]).parse(profile.content);
+  } else {
+    profile.html = wrapHtmlPost(profile.content, 'profile');
+  }
+  await writeDist('profile/index.html', renderProfile({ config, profile }));
+
   // 控制面板、订阅、索引
-  await writeDist('admin/index.html', renderAdmin({ config }));
+  await writeDist('admin/index.html', renderAdmin({ config, profile }));
   await writeDist('rss.xml', renderRss({ config, posts }));
   await writeDist('sitemap.xml', renderSitemap({ config, posts, tagList }));
   await writeDist('404.html', render404({ config }));

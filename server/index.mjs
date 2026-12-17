@@ -72,7 +72,8 @@ const CONFIG = {
     owner: env('GITHUB_OWNER', ''),
     repo: env('GITHUB_REPO', ''),
     branch: env('GITHUB_BRANCH', 'main'),
-    postsDir: env('POSTS_DIR', 'posts')
+    postsDir: env('POSTS_DIR', 'posts'),
+    profileDir: env('PROFILE_DIR', 'pages')
   },
   limits: {
     cooldownSeconds: envInt('COMMENT_COOLDOWN_SECONDS', 30),
@@ -338,6 +339,68 @@ async function githubUpsertPost(post) {
   return { file, commitUrl: r.data.commit && r.data.commit.html_url };
 }
 
+function validateProfile(data) {
+  if (!data || typeof data !== 'object') throw httpError(400, '请求体不合法');
+  const title = String(data.title || '').trim() || '个人主页';
+  if ([...title].length > 120) throw httpError(400, '标题不能超过 120 个字符');
+  const format = data.format === 'html' ? 'html' : data.format === 'md' || data.format === 'markdown' ? 'md' : '';
+  if (!format) throw httpError(400, '格式只能是 md 或 html');
+  const content = String(data.content || '');
+  if (!content.trim()) throw httpError(400, '内容不能为空');
+  if (Buffer.byteLength(content, 'utf8') > 2 * 1024 * 1024) throw httpError(400, '内容超过 2MB');
+  if (content.includes('\u0000')) throw httpError(400, '内容包含非法字符');
+  return { title, format, content };
+}
+
+async function githubUpsertFile(file, otherFile, message, fileContent) {
+  const sha = await getFileSha(file);
+  const r = await github('PUT', repoPath(file), {
+    message,
+    content: Buffer.from(fileContent, 'utf8').toString('base64'),
+    branch: CONFIG.github.branch,
+    ...(sha ? { sha } : {})
+  });
+  if (r.status !== 200 && r.status !== 201) {
+    throw httpError(502, 'GitHub 写入失败：' + (r.data.message || r.status));
+  }
+  const otherSha = await getFileSha(otherFile);
+  if (otherSha) {
+    await github('DELETE', repoPath(otherFile), {
+      message: 'chore: remove ' + otherFile,
+      sha: otherSha,
+      branch: CONFIG.github.branch
+    });
+  }
+  return { file, commitUrl: r.data.commit && r.data.commit.html_url };
+}
+
+async function saveProfile(req, res, cors) {
+  const raw = await readBody(req, CONFIG.limits.maxBodyBytes);
+  authenticate(req, raw);
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw httpError(400, '请求体不是合法 JSON');
+  }
+  const profile = validateProfile(data);
+  ensureGithub();
+  const ext = profile.format === 'html' ? 'html' : 'md';
+  const file = CONFIG.github.profileDir + '/profile.' + ext;
+  const otherFile = CONFIG.github.profileDir + '/profile.' + (ext === 'html' ? 'md' : 'html');
+  const frontmatter = [
+    '---',
+    'title: ' + JSON.stringify(profile.title),
+    'updated: ' + new Date().toISOString().slice(0, 10),
+    '---',
+    ''
+  ].join('\n');
+  const fileContent = frontmatter + profile.content.replace(/\r\n/g, '\n').replace(/\s+$/, '') + '\n';
+  const result = await githubUpsertFile(file, otherFile, 'profile: ' + profile.title, fileContent);
+  sendJson(res, 200, { ok: true, ...result }, cors);
+  return 200;
+}
+
 // ---------- 路由 ----------
 
 function listComments(req, res, url, cors) {
@@ -485,6 +548,7 @@ async function route(req, res) {
   const postMatch = /^\/api\/admin\/posts\/([a-z0-9][a-z0-9-_]{0,59})$/.exec(pathname);
   const commentMatch = /^\/api\/admin\/comments\/(\d+)$/.exec(pathname);
   if (pathname === '/api/admin/posts' && req.method === 'POST') return createPost(req, res, cors);
+  if (pathname === '/api/admin/profile' && req.method === 'POST') return saveProfile(req, res, cors);
   if (postMatch && req.method === 'DELETE') return deletePost(req, res, cors, postMatch[1]);
   if (pathname === '/api/admin/comments' && req.method === 'GET') return listAllComments(req, res, url, cors);
   if (commentMatch && req.method === 'DELETE') return deleteComment(req, res, cors, Number(commentMatch[1]));

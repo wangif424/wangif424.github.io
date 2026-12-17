@@ -64,33 +64,44 @@ try {
 }
 
 # 4. 判断远程仓库状态：空仓库先用 Contents API 建首个提交（Git Data API 对空仓库返回 409）；
-#    本脚本上传过的仓库在其上追加提交；其他情况不动
+#    非空仓库按文件特征确认是不是本博客，是则追加提交，否则不动（不看提交信息，因为控制面板发文章也会产生提交）
 $parent = $null
 $bootstrapped = $false
+$empty = $false
 try {
   $latest = Invoke-Gh 'GET' ('/repos/' + $login + '/' + $repo + '/commits/main') $null
   $parent = $latest.sha
-  if ($latest.commit.message -notmatch '^(chore: 初始化仓库|chore: 初始化博客|chore: 同步博客)') {
+} catch {
+  if ($_.Exception.Message -match 'empty|409|404|not found') { $empty = $true } else { throw }
+}
+
+if ($empty) {
+  Write-Host '远程仓库为空，先用 Contents API 创建首个提交'
+  $readme = '# ' + $repo + "`n`n个人博客，由 GitHub Actions 构建并发布到 GitHub Pages。`n"
+  $init = Invoke-Gh 'PUT' ('/repos/' + $login + '/' + $repo + '/contents/README.md') @{
+    message = 'chore: 初始化仓库'
+    content = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($readme))
+    branch  = 'main'
+  }
+  $parent = $init.commit.sha
+  $bootstrapped = $true
+  Write-Host ('仓库已初始化: ' + $parent)
+} else {
+  $missing = @()
+  foreach ($probe in @('site.config.json', 'scripts/build.mjs', '.github/workflows/deploy.yml')) {
+    try {
+      Invoke-Gh 'GET' ('/repos/' + $login + '/' + $repo + '/contents/' + $probe + '?ref=main') $null | Out-Null
+    } catch {
+      $missing += $probe
+    }
+  }
+  if ($missing.Count -gt 0) {
     Write-Host ''
-    Write-Host '远程仓库里已有别人的内容。为了不覆盖你已有的站点，脚本到此停止，没有上传。'
+    Write-Host ('远程仓库里没有本博客的这些文件：' + ($missing -join '、'))
+    Write-Host '它看起来不是本脚本上传的站点。为了不覆盖你已有的内容，脚本到此停止，没有上传。'
     exit 1
   }
-  Write-Host '远程仓库是本脚本之前上传的内容，将在其上追加一次提交'
-} catch {
-  if ($_.Exception.Message -match 'empty|409|404|not found') {
-    Write-Host '远程仓库为空，先用 Contents API 创建首个提交'
-    $readme = '# ' + $repo + "`n`n个人博客，由 GitHub Actions 构建并发布到 GitHub Pages。`n"
-    $init = Invoke-Gh 'PUT' ('/repos/' + $login + '/' + $repo + '/contents/README.md') @{
-      message = 'chore: 初始化仓库'
-      content = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($readme))
-      branch  = 'main'
-    }
-    $parent = $init.commit.sha
-    $bootstrapped = $true
-    Write-Host ('仓库已初始化: ' + $parent)
-  } else {
-    throw
-  }
+  Write-Host '远程仓库是本博客的内容，将在其上追加一次提交'
 }
 
 # 5. 逐个文件创建 blob

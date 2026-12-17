@@ -513,6 +513,121 @@ $('#load-comments').addEventListener('click', async () => {
   }
 });
 
+// ---------- 个人主页 ----------
+
+const profileTitleEl = $('#profile-title');
+const profileFormatEl = $('#profile-format');
+const profileContentEl = $('#profile-content');
+const profileCounterEl = $('#profile-counter');
+
+function updateProfileCounter() {
+  const len = profileContentEl.value.length;
+  profileCounterEl.textContent = len ? '内容 ' + len + ' 字符' : '';
+}
+
+function setProfileContent(text, filename) {
+  let body = String(text || '');
+  const fm = parseFrontmatter(body);
+  if (fm) {
+    body = fm.body;
+    if (fm.data.title) profileTitleEl.value = String(fm.data.title);
+  }
+  profileContentEl.value = body;
+  profileFormatEl.value = detectFormat(body, filename);
+  updateProfileCounter();
+}
+
+async function handleProfileFile(file) {
+  if (!file) return;
+  setProfileContent(await file.text(), file.name);
+  $('#profile-dropzone-text').textContent = '已载入：' + file.name + '（' + file.size + ' 字节），可切到「文本框输入」继续编辑';
+}
+
+$('#profile-file').addEventListener('change', (ev) => handleProfileFile(ev.target.files[0]));
+profileContentEl.addEventListener('input', updateProfileCounter);
+
+const profileDropzone = $('#profile-dropzone');
+['dragenter', 'dragover'].forEach((type) => {
+  profileDropzone.addEventListener(type, (ev) => {
+    ev.preventDefault();
+    profileDropzone.classList.add('dragover');
+  });
+});
+['dragleave', 'drop'].forEach((type) => {
+  profileDropzone.addEventListener(type, () => profileDropzone.classList.remove('dragover'));
+});
+profileDropzone.addEventListener('drop', (ev) => {
+  const file = ev.dataTransfer && ev.dataTransfer.files[0];
+  if (file) handleProfileFile(file);
+});
+
+$('#profile-preview-btn').addEventListener('click', async () => {
+  const box = $('#profile-preview');
+  const text = profileContentEl.value;
+  box.hidden = false;
+  box.replaceChildren(el('div', 'preview-label', '预览'));
+  if (profileFormatEl.value === 'html') {
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.srcdoc = text;
+    box.appendChild(frame);
+    return;
+  }
+  try {
+    const mod = await import(base + '/assets/vendor/marked.esm.js');
+    const body = el('div', 'prose');
+    body.innerHTML = mod.marked.parse(text);
+    box.appendChild(body);
+  } catch (err) {
+    box.appendChild(el('p', 'hint', '预览失败：' + err.message));
+  }
+});
+
+$('#profile-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const status = $('#profile-status');
+  const content = profileContentEl.value;
+  if (!content.trim()) {
+    notice(status, '内容不能为空。', 'error');
+    return;
+  }
+  const payload = {
+    title: profileTitleEl.value.trim() || '个人主页',
+    format: profileFormatEl.value === 'html' ? 'html' : 'md',
+    content
+  };
+  const btn = $('#profile-submit');
+  btn.disabled = true;
+  notice(status, '正在签名并提交…', 'info');
+  try {
+    const data = await signedRequest('POST', '/api/admin/profile', payload);
+    status.textContent = '';
+    status.dataset.kind = 'ok';
+    status.hidden = false;
+    status.appendChild(document.createTextNode('个人主页已提交到仓库，GitHub Actions 约一分钟后完成部署。'));
+    if (data.commitUrl) {
+      status.appendChild(document.createTextNode(' 提交记录：'));
+      const link = el('a', null, data.commitUrl);
+      link.href = data.commitUrl;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      status.appendChild(link);
+    }
+  } catch (err) {
+    notice(status, '保存失败：' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+const initialProfile = window.BLOG_PROFILE || null;
+if (initialProfile) {
+  if (initialProfile.title) profileTitleEl.value = initialProfile.title;
+  profileContentEl.value = initialProfile.content || '';
+  profileFormatEl.value = initialProfile.format === 'html' ? 'html' : 'md';
+}
+updateProfileCounter();
+
 // ---------- 初始化 ----------
 
 if (!api) {

@@ -4,13 +4,14 @@
 
 - 文章支持 Markdown 与 HTML 两种格式
 - 评论区免登录，用临时昵称，后端按 IP 限流
-- 控制面板用 RSA 私钥签名鉴权：发布文章（本地文件或文本框）、删除文章、管理评论
+- 控制面板用 RSA 私钥签名鉴权：发布文章（本地文件或文本框）、删除文章、编辑个人主页、管理评论
 - 后端只负责评论存储、限流、签名校验和把文章提交到 GitHub 仓库；页面由 GitHub Actions 构建后发布到 GitHub Pages
 
 ## 目录结构
 
 ```
 posts/            文章源文件，文件名即链接标识（如 hello-world.md）
+pages/            个人主页源文件（profile.md 或 profile.html）
 src/              页面模板与前端静态资源
 scripts/          构建、本地预览、密钥生成
 server/           后端（Node 内置模块，无第三方依赖）

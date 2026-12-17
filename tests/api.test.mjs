@@ -273,6 +273,31 @@ try {
   check('删除文章返回 200', delPost.status === 200 && delBody.removed.includes('posts/my-first-post.md'));
   check('仓库中文件已移除', !files.has('posts/my-first-post.md'));
 
+  console.log('\n[个人主页]');
+  const unsignedProfile = await fetch(BASE + '/api/admin/profile', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+    body: JSON.stringify({ format: 'md', content: 'x' })
+  });
+  check('未签名保存个人主页返回 401', unsignedProfile.status === 401);
+
+  const savedProfile = await signed('POST', '/api/admin/profile', { title: '个人主页', format: 'md', content: '# 我\n\n你好' });
+  const savedProfileBody = await savedProfile.json();
+  check('签名保存个人主页返回 200', savedProfile.status === 200 && savedProfileBody.ok === true, JSON.stringify(savedProfileBody));
+  check('写入 pages/profile.md', files.has('pages/profile.md'));
+  const storedProfile = files.get('pages/profile.md');
+  if (storedProfile) {
+    const profileText = Buffer.from(storedProfile.content, 'base64').toString('utf8');
+    check('主页 frontmatter 含标题与更新时间', profileText.startsWith('---\ntitle: "个人主页"\nupdated: '), profileText.slice(0, 60));
+    check('主页正文完整写入', profileText.includes('# 我') && profileText.includes('你好'));
+  }
+
+  const switchedProfile = await signed('POST', '/api/admin/profile', { title: '个人主页', format: 'html', content: '<p>hi</p>' });
+  check('切换为 HTML 时写入 .html 并移除 .md', switchedProfile.status === 200 && files.has('pages/profile.html') && !files.has('pages/profile.md'));
+
+  const emptyProfile = await signed('POST', '/api/admin/profile', { format: 'md', content: '   ' });
+  check('空内容返回 400', emptyProfile.status === 400);
+
   const persisted = JSON.parse(await readFile(path.join(TMP, 'comments.json'), 'utf8'));
   check('评论已落盘', persisted.comments.length === 2);
   check('落盘数据只存 IP 哈希', persisted.comments.every((c) => typeof c.ipHash === 'string' && c.ipHash.length === 64));
