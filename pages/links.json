@@ -1,6 +1,18 @@
 [
   {
-    "label": "联调链接",
-    "url": "https://example.com"
+    "label": "GitHub",
+    "url": "https://github.com/wangif424"
+  },
+  {
+    "label": "Codeforces",
+    "url": "https://codeforces.com/profile/wangif424"
+  },
+  {
+    "label": "AtCoder",
+    "url": "https://atcoder.jp/users/wangif424"
+  },
+  {
+    "label": "RSS",
+    "url": "/rss.xml"
   }
 ]
