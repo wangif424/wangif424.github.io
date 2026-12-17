@@ -88,6 +88,7 @@ ${body}
   <p class="footer-links"><a href="${base}/rss.xml">RSS</a><span aria-hidden="true">·</span><a href="${base}/admin/">控制面板</a></p>
 </footer>
 <script>window.BLOG_CONFIG = ${safeJson(clientConfig)};</script>
+<script type="module" src="${base}/assets/background.js"></script>
 <script type="module" src="${base}/assets/site.js"></script>
 ${scriptTags}
 </body>

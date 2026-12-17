@@ -81,16 +81,39 @@
 
 * { box-sizing: border-box; }
 
-html { -webkit-text-size-adjust: 100%; }
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--bg);
+  min-height: 100%;
+}
 
 body {
   margin: 0;
-  background: var(--bg);
+  background: transparent;
+  position: relative;
+  z-index: 1;
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.75;
   -webkit-font-smoothing: antialiased;
+}
+
+/* 背景层：线条吸附特效 */
+#bg-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+  display: block;
+}
+
+/* 内容需要落在画布之上 */
+body {
+  position: relative;
+  z-index: 1;
 }
 
 a { color: var(--accent); text-decoration: none; }

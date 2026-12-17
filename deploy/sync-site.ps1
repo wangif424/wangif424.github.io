@@ -55,6 +55,7 @@ if ($missing.Count -gt 0) {
 }
 $latest = Invoke-Gh 'GET' ($apiRepo + '/commits/main') $null
 $parent = $latest.sha
+Write-Host ('当前远程 tree: ' + $latest.commit.tree.sha)
 Write-Host ('当前远程提交: ' + $parent)
 
 Write-Host ''
@@ -72,7 +73,9 @@ foreach ($f in $files) {
   if ($i % 5 -eq 0 -or $i -eq $files.Count) { Write-Host ('已上传 ' + $i + ' / ' + $files.Count + ' 个文件') }
 }
 
-$newTree = Invoke-Gh 'POST' ($apiRepo + '/git/trees') @{ tree = $tree }
+# 必须带 base_tree：以当前远程提交为基底做增量修改，否则不在本地索引里的文件（如控制面板上传的文章）会被整体删除
+$baseTree = $latest.commit.tree.sha
+$newTree = Invoke-Gh 'POST' ($apiRepo + '/git/trees') @{ base_tree = $baseTree; tree = $tree }
 $commit = Invoke-Gh 'POST' ($apiRepo + '/git/commits') @{ message = 'chore: 同步博客'; tree = $newTree.sha; parents = @($parent) }
 Invoke-Gh 'PATCH' ($apiRepo + '/git/refs/heads/main') @{ sha = $commit.sha; force = $false } | Out-Null
 Write-Host ('已推送提交: ' + $commit.sha)
