@@ -181,7 +181,8 @@ function scheduleRebuild() {
   rebuildTimer = setTimeout(() => {
     rebuildTimer = null;
     try {
-      const child = spawn(REBUILD_SCRIPT, [], { detached: true, stdio: 'ignore' });
+      // 用 setsid 让脚本彻底脱离当前会话，避免受父进程信号或会话回收影响
+      const child = spawn('/usr/bin/setsid', [REBUILD_SCRIPT], { detached: true, stdio: 'ignore' });
       // 脚本不存在时 spawn 会异步抛错，必须监听，否则进程会因未处理事件退出
       child.on('error', (err) => console.error('[rebuild] 触发失败：' + err.message));
       child.unref();
