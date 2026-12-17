@@ -3,6 +3,7 @@
 // 零依赖，只用 Node 内置模块，Node 18 及以上可运行。
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -167,6 +168,29 @@ function clientIp(req) {
     }
   }
   return normalizeIp(req.socket.remoteAddress || '');
+}
+
+// ---------- 站点重建钩子 ----------
+// 后端把内容写进 GitHub 之后，触发服务器上的脚本拉取最新代码并重新构建静态站，
+// 这样国内直连的服务器站点能立刻反映控制面板的改动。
+const REBUILD_SCRIPT = env('REBUILD_SCRIPT', '/usr/local/bin/blog-rebuild');
+let rebuildTimer = null;
+function scheduleRebuild() {
+  if (!REBUILD_SCRIPT) return;
+  if (rebuildTimer) return;
+  rebuildTimer = setTimeout(() => {
+    rebuildTimer = null;
+    try {
+      const child = spawn(REBUILD_SCRIPT, [], { detached: true, stdio: 'ignore' });
+      // 脚本不存在时 spawn 会异步抛错，必须监听，否则进程会因未处理事件退出
+      child.on('error', (err) => console.error('[rebuild] 触发失败：' + err.message));
+      child.unref();
+      console.log('[rebuild] 已触发站点重建：' + REBUILD_SCRIPT);
+    } catch (err) {
+      console.error('[rebuild] 触发失败：' + err.message);
+    }
+  }, 2000);
+  if (typeof rebuildTimer.unref === 'function') rebuildTimer.unref();
 }
 
 function corsHeaders(req) {
@@ -338,6 +362,7 @@ async function githubUpsertPost(post) {
       branch: CONFIG.github.branch
     });
   }
+  scheduleRebuild();
   return { file, commitUrl: r.data.commit && r.data.commit.html_url };
 }
 
@@ -373,6 +398,7 @@ async function githubUpsertFile(file, otherFile, message, fileContent) {
       branch: CONFIG.github.branch
     });
   }
+  scheduleRebuild();
   return { file, commitUrl: r.data.commit && r.data.commit.html_url };
 }
 
@@ -563,6 +589,7 @@ async function deletePost(req, res, cors, slug) {
     if (r.status !== 200) throw httpError(502, 'GitHub 删除失败：' + (r.data.message || r.status));
     removed.push(file);
   }
+  if (removed.length) scheduleRebuild();
   sendJson(res, 200, { ok: true, removed }, cors);
   return 200;
 }

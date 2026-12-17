@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+# 在服务器上搭建「国内可直访」的博客主站：
+#   1. 拉取 GitHub 仓库源码
+#   2. 用 Node 构建静态站到 /var/www/blog
+#   3. Caddy 托管静态站，/api/* 反代到本机 blog-api
+#   4. 安装重建脚本与定时任务（控制面板写库后由后端即时触发）
+set -euo pipefail
+
+SITE=/opt/blog-site
+WEB=/var/www/blog
+REPO=https://github.com/wangif424/wangif424.github.io.git
+
+export DEBIAN_FRONTEND=noninteractive
+if ! command -v npm >/dev/null 2>&1; then
+  echo '>> 安装 npm'
+  apt-get update -qq
+  apt-get install -y -qq npm
+fi
+node -v && npm -v
+
+if [ ! -d "$SITE/.git" ]; then
+  echo '>> 克隆仓库'
+  rm -rf "$SITE"
+  git clone --depth 50 "$REPO" "$SITE"
+else
+  echo '>> 更新仓库'
+  git -C "$SITE" fetch --depth 50 origin main
+  git -C "$SITE" reset --hard origin/main
+fi
+
+cd "$SITE"
+echo '>> 安装依赖并构建'
+npm ci --omit=dev --no-audit --no-fund >/dev/null
+node scripts/build.mjs
+
+echo '>> 发布到 $WEB'
+mkdir -p "$WEB"
+rm -rf "$WEB".new
+cp -r dist "$WEB".new
+rm -rf "$WEB"/*
+cp -r "$WEB".new/. "$WEB"/
+rm -rf "$WEB".new
+
+echo '>> 安装重建脚本'
+cat > /usr/local/bin/blog-rebuild <<'EOS'
+#!/usr/bin/env bash
+set -euo pipefail
+SITE=/opt/blog-site
+WEB=/var/www/blog
+cd "$SITE"
+git fetch --depth 50 origin main
+git reset --hard origin/main
+npm ci --omit=dev --no-audit --no-fund >/dev/null
+node scripts/build.mjs
+rm -rf "$WEB.new"
+cp -r dist "$WEB.new"
+rm -rf "$WEB"/*
+cp -r "$WEB.new/." "$WEB/"
+rm -rf "$WEB.new"
+echo "[$(date -Is)] 站点已重建"
+EOS
+chmod +x /usr/local/bin/blog-rebuild
+
+echo '>> 安装定时重建（每 10 分钟兜底）'
+cat > /etc/cron.d/blog-rebuild <<'EOC'
+*/10 * * * * root /usr/local/bin/blog-rebuild >> /var/log/blog-rebuild.log 2>&1
+EOC
+chmod 644 /etc/cron.d/blog-rebuild
+
+echo '>> 更新 Caddy 配置'
+cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.bak.$(date +%s)
+cat > /etc/caddy/Caddyfile <<'EOC'
+{
+	default_sni 8.210.112.191
+	http_port 8788
+	auto_https disable_redirects
+}
+
+https://8.210.112.191 {
+	tls {
+		issuer acme {
+			profile shortlived
+			disable_tlsalpn_challenge
+		}
+	}
+	root * /var/www/blog
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		try_files {path} {path}/ {path}/index.html /404.html
+		file_server
+	}
+}
+
+wangif424.top {
+	root * /var/www/blog
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		try_files {path} {path}/ {path}/index.html /404.html
+		file_server
+	}
+}
+
+www.wangif424.top {
+	redir https://wangif424.top{uri} permanent
+}
+EOC
+caddy validate --config /etc/caddy/Caddyfile
+systemctl reload caddy || systemctl restart caddy
+
+echo '>> 放行 IP 站点的跨域来源'
+if grep -q '^ALLOWED_ORIGINS=' /opt/blog-api/.env; then
+  sed -i 's|^ALLOWED_ORIGINS=.*|ALLOWED_ORIGINS=https://wangif424.github.io,https://8.210.112.191|' /opt/blog-api/.env
+else
+  printf 'ALLOWED_ORIGINS=https://wangif424.github.io,https://8.210.112.191\n' >> /opt/blog-api/.env
+fi
+grep '^ALLOWED_ORIGINS=' /opt/blog-api/.env
+systemctl restart blog-api
+sleep 2
+
+echo '>> 状态'
+systemctl is-active caddy
+systemctl is-active blog-api
+ls /var/www/blog | head

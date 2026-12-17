@@ -14,5 +14,31 @@ https://8.210.112.191 {
 			disable_tlsalpn_challenge
 		}
 	}
-	reverse_proxy 127.0.0.1:8787
+	root * /var/www/blog
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		try_files {path} {path}/ {path}/index.html /404.html
+		file_server
+	}
+}
+
+# 域名主站：普通证书，Let's Encrypt 自动签发与续期
+wangif424.top {
+	root * /var/www/blog
+	encode zstd gzip
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8787
+	}
+	handle {
+		try_files {path} {path}/ {path}/index.html /404.html
+		file_server
+	}
+}
+
+# www 统一跳转到主域，避免重复内容
+www.wangif424.top {
+	redir https://wangif424.top{uri} permanent
 }
