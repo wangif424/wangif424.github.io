@@ -77,6 +77,7 @@ ${ogUrlTag}
     <nav class="nav">
       <a href="${base}/">文章</a>
       <a href="${base}/tags/">标签</a>
+      <a href="${base}/archive/">归档</a>
       <a href="${base}/profile/">个人主页</a>
       <a href="${base}/rss.xml">RSS</a>
       <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深浅色主题" title="切换深浅色主题">◐</button>
@@ -356,6 +357,33 @@ export function renderTag({ config, tag, sidebar }) {
   return page({ config, title: '#' + tag.name, canonicalPath: '/tags/' + tag.slug + '/', body, sidebar });
 }
 
+export function renderArchive({ config, groups, sidebar }) {
+  const base = config.basePath || '';
+  const list = groups || [];
+  const total = list.reduce((sum, g) => sum + g.posts.length, 0);
+
+  const nav = list.length
+    ? '<nav class="archive-nav" aria-label="按年月跳转">' + list.map((g) =>
+        '<a href="#' + escapeHtml(g.slug) + '">' + escapeHtml(g.label) + ' <span class="archive-nav-count">' + g.posts.length + '</span></a>'
+      ).join('') + '</nav>'
+    : '';
+
+  const sections = list.length
+    ? list.map((g) =>
+        '<section class="archive-group" id="' + escapeHtml(g.slug) + '">' +
+          '<h2 class="archive-month"><span class="archive-month-label">' + escapeHtml(g.label) + '</span>' +
+          '<span class="archive-month-count">' + g.posts.length + ' 篇</span></h2>' +
+          '<ul class="post-list archive-list">' + g.posts.map((p) => postItem(p, base)).join('\n') + '</ul>' +
+        '</section>'
+      ).join('\n')
+    : '<p class="empty">还没有文章。</p>';
+
+  const body = '<section class="hero"><h1>归档</h1><p>共 ' + total + ' 篇文章' + (list.length ? ' · ' + list.length + ' 个月份' : '') + '</p></section>' +
+    nav + sections;
+
+  return page({ config, title: '归档', canonicalPath: '/archive/', body, sidebar });
+}
+
 export function renderProfile({ config, profile, sidebar }) {
   const content = profile.format === 'html'
     ? '<iframe class="html-post" id="html-post" title="' + escapeHtml(profile.title) + '" sandbox="allow-scripts allow-forms allow-popups" srcdoc="' + escapeHtml(profile.html) + '"></iframe>' +
@@ -615,6 +643,7 @@ export function renderSitemap({ config, posts, tagList }) {
   const urls = [
     { path: '/', priority: '1.0' },
     { path: '/tags/', priority: '0.5' },
+    { path: '/archive/', priority: '0.5' },
     { path: '/profile/', priority: '0.7' }
   ]
     .concat(posts.map((p) => ({ path: p.url, priority: '0.8', lastmod: p.date })))

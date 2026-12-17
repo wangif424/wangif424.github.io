@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = process.env.BLOG_API_BASE || 'https://8.210.112.191';
-const ORIGIN = process.env.BLOG_ORIGIN || 'https://wangif424.github.io';
+const BASE = process.env.BLOG_API_BASE || 'https://wangif424.top';
+const ORIGIN = process.env.BLOG_ORIGIN || 'https://wangif424.top';
 const REPO = process.env.BLOG_REPO || 'wangif424/wangif424.github.io';
 
 const privateKey = fs.readFileSync(path.join(root, 'keys', 'private.pem'), 'utf8');
@@ -72,6 +72,14 @@ check('侧边栏有归档', home.includes('sb-archives'));
 check('侧边栏有统计', home.includes('sb-stats'));
 check('侧边栏有链接', home.includes('sb-links'));
 check('文章页有返回主页按钮', (await (await fetchRetry(ORIGIN + '/posts/icpc-2026-sy/')).text()).includes('header-home'));
+
+const archiveHtml = await (await fetchRetry(ORIGIN + '/archive/')).text();
+check('归档页可访问且不是 404 页', archiveHtml.includes('archive-group') && !archiveHtml.includes('404'), archiveHtml.slice(0, 120));
+check('归档页有年月分组标题', archiveHtml.includes('archive-month'));
+check('归档页有年月跳转导航', archiveHtml.includes('archive-nav'));
+const archiveHref = (home.match(/href="([^"]*\/archive\/[^"]*)"/) || [])[1];
+check('侧边栏归档链接指向归档页', !!archiveHref && (await (await fetchRetry(ORIGIN + archiveHref)).text()).includes('archive-group'), String(archiveHref));
+check('顶栏有归档入口', home.includes('href="/archive/"'));
 
 console.log('\n[2] 控制面板保存公告');
 const annRes = await signed('POST', '/api/admin/announcement', { content: MARK });

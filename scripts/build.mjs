@@ -12,6 +12,7 @@ import {
   renderPost,
   renderTagsIndex,
   renderTag,
+  renderArchive,
   renderAdmin,
   renderProfile,
   render404,
@@ -379,6 +380,22 @@ async function main() {
   for (const tag of tagList) {
     await writeDist('tags/' + tag.slug + '/index.html', renderTag({ config, tag, sidebar }));
   }
+
+  // 归档页：按年月分组，锚点与侧边栏归档链接一致
+  const archiveMap = new Map();
+  for (const post of posts) {
+    const month = post.date.slice(0, 7);
+    if (!archiveMap.has(month)) archiveMap.set(month, []);
+    archiveMap.get(month).push(post);
+  }
+  const archiveGroups = [...archiveMap.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([month, list]) => ({
+      slug: month,
+      label: month.replace('-', ' 年 ') + ' 月',
+      posts: list
+    }));
+  await writeDist('archive/index.html', renderArchive({ config, groups: archiveGroups, sidebar }));
 
   // 个人主页
   const profile = await loadProfile();
