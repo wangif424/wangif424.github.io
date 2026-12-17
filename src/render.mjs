@@ -19,8 +19,7 @@ export function tagSlug(tag) {
     .replace(/^-|-$/g, '') || 'tag';
 }
 
-const FAVICON =
-  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231f6feb'/%3E%3Ctext x='16' y='22' font-size='17' text-anchor='middle' fill='white' font-family='sans-serif'%3EB%3C/text%3E%3C/svg%3E";
+const FAVICON = '/assets/favicon.png';
 
 function safeJson(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
@@ -64,7 +63,9 @@ ${canonicalTag}
 <meta property="og:description" content="${escapeHtml(desc)}">
 ${ogUrlTag}
 <link rel="alternate" type="application/rss+xml" title="${escapeHtml(config.siteName)}" href="${base}/rss.xml">
-<link rel="icon" href="${FAVICON}">
+<link rel="icon" type="image/png" sizes="64x64" href="${base}/assets/favicon.png">
+<link rel="icon" type="image/jpeg" sizes="32x32" href="${base}/assets/favicon-32.jpg">
+<link rel="apple-touch-icon" href="${base}/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="${base}/assets/style.css">
 </head>
 <body class="${bodyClass}">
