@@ -2,8 +2,6 @@
 title: "NOI2025-SX-AFO队队长"
 updated: 2026-12-17
 ---
-wangif424
-
 [![](https://cfrating.baoshuo.dev/rating?username=wangif424)](https://codeforces.com/profile/wangif424)
 
 [![](https://atrating.baoshuo.dev/rating?username=wangif424)](https://atcoder.jp/users/wangif424)
