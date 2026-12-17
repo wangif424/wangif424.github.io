@@ -217,6 +217,63 @@ async function loadProfile() {
   };
 }
 
+async function loadAnnouncement() {
+  try {
+    const raw = await fs.readFile(path.join(PAGES_DIR, 'announcement.md'), 'utf8');
+    let content = raw;
+    try {
+      content = matter(raw).content;
+    } catch {
+      /* 无 frontmatter 时按原文处理 */
+    }
+    return content.trim() ? content : '';
+  } catch {
+    return '';
+  }
+}
+
+async function loadLinks() {
+  try {
+    const raw = await fs.readFile(path.join(PAGES_DIR, 'links.json'), 'utf8');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map((l) => ({ label: String(l.label || '').trim(), url: String(l.url || '').trim() }))
+      .filter((l) => l.label && l.url);
+  } catch {
+    return [];
+  }
+}
+
+// 侧边栏所需的统计与归档数据
+function buildSidebarMeta(posts, tagList) {
+  const words = posts.reduce((sum, p) => {
+    const plain = String(p.content || '').replace(/<[^>]+>/g, ' ');
+    const cjk = (plain.match(/[\u4e00-\u9fff]/g) || []).length;
+    const latin = (plain.match(/[A-Za-z0-9]+/g) || []).length;
+    return sum + cjk + latin;
+  }, 0);
+
+  const archiveMap = new Map();
+  for (const p of posts) {
+    const month = p.date.slice(0, 7);
+    if (!archiveMap.has(month)) archiveMap.set(month, 0);
+    archiveMap.set(month, archiveMap.get(month) + 1);
+  }
+  const archives = [...archiveMap.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([month, count]) => ({
+      slug: month,
+      label: month.replace('-', ' 年 ') + ' 月',
+      count
+    }));
+
+  return {
+    stats: { posts: posts.length, tags: tagList ? tagList.length : 0, words },
+    archives
+  };
+}
+
 async function writeDist(relPath, content) {
   const target = path.join(DIST, relPath);
   await fs.mkdir(path.dirname(target), { recursive: true });
@@ -256,11 +313,42 @@ async function main() {
     }
   }
 
+  // 侧边栏数据
+  const announcementContent = await loadAnnouncement();
+  const links = await loadLinks();
+  const sidebarMeta = buildSidebarMeta(posts, null);
+  const tagCounts = new Map();
+  for (const post of posts) {
+    for (const tag of post.tags) {
+      const key = tagSlug(tag);
+      if (!tagCounts.has(key)) tagCounts.set(key, { name: tag, count: 0 });
+      tagCounts.get(key).count += 1;
+    }
+  }
+  const sidebarTags = [...tagCounts.entries()]
+    .map(([slug, value]) => ({ slug, name: value.name, count: value.count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+
+  sidebarMeta.stats.tags = sidebarTags.length;
+
+  const sidebar = {
+    avatar: (config.sidebar && config.sidebar.avatar) || '',
+    avatarLink: (config.sidebar && config.sidebar.avatarLink) || '/profile/',
+    displayName: (config.sidebar && config.sidebar.displayName) || config.author || '',
+    bio: (config.sidebar && config.sidebar.bio) || '',
+    announcementHtml: announcementContent ? createMarked([]).parse(announcementContent) : '',
+    recentPosts: posts.slice(0, 5).map((p) => ({ title: p.title, url: p.url, date: p.date })),
+    tags: sidebarTags,
+    archives: sidebarMeta.archives,
+    stats: sidebarMeta.stats,
+    links
+  };
+
   // 首页与分页
   const totalPages = Math.max(1, Math.ceil(posts.length / perPage));
   for (let pageNo = 1; pageNo <= totalPages; pageNo++) {
     const slice = posts.slice((pageNo - 1) * perPage, pageNo * perPage);
-    const html = renderHome({ config, posts: slice, page: pageNo, totalPages, totalPosts: posts.length });
+    const html = renderHome({ config, posts: slice, page: pageNo, totalPages, totalPosts: posts.length, sidebar });
     await writeDist(pageNo === 1 ? 'index.html' : 'page/' + pageNo + '/index.html', html);
   }
 
@@ -269,7 +357,7 @@ async function main() {
     const post = posts[i];
     const prev = posts[i + 1] || null;
     const next = posts[i - 1] || null;
-    await writeDist('posts/' + post.slug + '/index.html', renderPost({ config, post, prev, next }));
+    await writeDist('posts/' + post.slug + '/index.html', renderPost({ config, post, prev, next, sidebar }));
   }
 
   // 标签页
@@ -283,9 +371,9 @@ async function main() {
   }
   const tagList = [...tagMap.entries()].map(([slug, value]) => ({ slug, name: value.name, posts: value.posts }));
   tagList.sort((a, b) => b.posts.length - a.posts.length || a.name.localeCompare(b.name));
-  await writeDist('tags/index.html', renderTagsIndex({ config, tags: tagList }));
+  await writeDist('tags/index.html', renderTagsIndex({ config, tags: tagList, sidebar }));
   for (const tag of tagList) {
-    await writeDist('tags/' + tag.slug + '/index.html', renderTag({ config, tag }));
+    await writeDist('tags/' + tag.slug + '/index.html', renderTag({ config, tag, sidebar }));
   }
 
   // 个人主页
@@ -295,13 +383,13 @@ async function main() {
   } else {
     profile.html = wrapHtmlPost(profile.content, 'profile');
   }
-  await writeDist('profile/index.html', renderProfile({ config, profile }));
+  await writeDist('profile/index.html', renderProfile({ config, profile, sidebar }));
 
   // 控制面板、订阅、索引
-  await writeDist('admin/index.html', renderAdmin({ config, profile }));
+  await writeDist('admin/index.html', renderAdmin({ config, profile, announcement: announcementContent, links }));
   await writeDist('rss.xml', renderRss({ config, posts }));
   await writeDist('sitemap.xml', renderSitemap({ config, posts, tagList }));
-  await writeDist('404.html', render404({ config }));
+  await writeDist('404.html', render404({ config, sidebar }));
   await writeDist('.nojekyll', '');
 
   // 文章清单：搜索与控制面板使用

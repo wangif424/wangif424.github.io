@@ -5,6 +5,8 @@ server/data/
 server/.env
 deploy/server.env
 pages/profile.md
+pages/announcement.md
+pages/links.json
 .test-tmp/
 *.log
 .DS_Store

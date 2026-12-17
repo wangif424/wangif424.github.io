@@ -73,7 +73,9 @@ const CONFIG = {
     repo: env('GITHUB_REPO', ''),
     branch: env('GITHUB_BRANCH', 'main'),
     postsDir: env('POSTS_DIR', 'posts'),
-    profileDir: env('PROFILE_DIR', 'pages')
+    profileDir: env('PROFILE_DIR', 'pages'),
+    announcementFile: env('ANNOUNCEMENT_FILE', 'pages/announcement.md'),
+    linksFile: env('LINKS_FILE', 'pages/links.json')
   },
   limits: {
     cooldownSeconds: envInt('COMMENT_COOLDOWN_SECONDS', 30),
@@ -401,6 +403,73 @@ async function saveProfile(req, res, cors) {
   return 200;
 }
 
+function validateAnnouncement(data) {
+  const content = String(data.content || '');
+  if (!content.trim()) throw httpError(400, '公告内容不能为空');
+  if (Buffer.byteLength(content, 'utf8') > 64 * 1024) throw httpError(400, '公告内容超过 64KB');
+  if (content.includes('\u0000')) throw httpError(400, '内容包含非法字符');
+  return { content };
+}
+
+function validateLinks(data) {
+  const raw = Array.isArray(data.links) ? data.links : [];
+  if (raw.length > 30) throw httpError(400, '链接最多 30 个');
+  const links = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') throw httpError(400, '链接格式不合法');
+    const label = String(item.label || '').trim();
+    const url = String(item.url || '').trim();
+    if (!label) continue;
+    if ([...label].length > 30) throw httpError(400, '链接名称不能超过 30 个字符');
+    if (!url) throw httpError(400, '链接「' + label + '」缺少地址');
+    if (Buffer.byteLength(url, 'utf8') > 1024) throw httpError(400, '链接地址过长');
+    if (url.includes('\u0000')) throw httpError(400, '链接地址包含非法字符');
+    // 只允许 http/https 或站内绝对路径，避免 javascript: 之类的协议
+    if (!/^https?:\/\//i.test(url) && !url.startsWith('/')) {
+      throw httpError(400, '链接地址只能以 http://、https:// 或 / 开头');
+    }
+    links.push({ label, url });
+  }
+  return { links };
+}
+
+async function saveAnnouncement(req, res, cors) {
+  const raw = await readBody(req, 256 * 1024);
+  authenticate(req, raw);
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw httpError(400, '请求体不是合法 JSON');
+  }
+  const ann = validateAnnouncement(data);
+  ensureGithub();
+  const file = CONFIG.github.announcementFile;
+  const frontmatter = ['---', 'title: "公告"', '---', ''].join('\n');
+  const fileContent = frontmatter + ann.content.replace(/\r\n/g, '\n').replace(/\s+$/, '') + '\n';
+  const result = await githubUpsertFile(file, file.replace(/\.md$/, '.html'), 'announcement: 更新公告', fileContent);
+  sendJson(res, 200, { ok: true, ...result }, cors);
+  return 200;
+}
+
+async function saveLinks(req, res, cors) {
+  const raw = await readBody(req, 256 * 1024);
+  authenticate(req, raw);
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw httpError(400, '请求体不是合法 JSON');
+  }
+  const parsed = validateLinks(data);
+  ensureGithub();
+  const file = CONFIG.github.linksFile;
+  const fileContent = JSON.stringify(parsed.links, null, 2) + '\n';
+  const result = await githubUpsertFile(file, file.replace(/\.json$/, '.txt'), 'links: 更新侧边栏链接', fileContent);
+  sendJson(res, 200, { ok: true, ...result }, cors);
+  return 200;
+}
+
 // ---------- 路由 ----------
 
 function listComments(req, res, url, cors) {
@@ -549,6 +618,8 @@ async function route(req, res) {
   const commentMatch = /^\/api\/admin\/comments\/(\d+)$/.exec(pathname);
   if (pathname === '/api/admin/posts' && req.method === 'POST') return createPost(req, res, cors);
   if (pathname === '/api/admin/profile' && req.method === 'POST') return saveProfile(req, res, cors);
+  if (pathname === '/api/admin/announcement' && req.method === 'POST') return saveAnnouncement(req, res, cors);
+  if (pathname === '/api/admin/links' && req.method === 'POST') return saveLinks(req, res, cors);
   if (postMatch && req.method === 'DELETE') return deletePost(req, res, cors, postMatch[1]);
   if (pathname === '/api/admin/comments' && req.method === 'GET') return listAllComments(req, res, url, cors);
   if (commentMatch && req.method === 'DELETE') return deleteComment(req, res, cors, Number(commentMatch[1]));

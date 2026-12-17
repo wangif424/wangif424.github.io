@@ -628,6 +628,136 @@ if (initialProfile) {
 }
 updateProfileCounter();
 
+// ---------- 公告 ----------
+
+const annContentEl = $('#announcement-content');
+const annCounterEl = $('#announcement-counter');
+
+function updateAnnCounter() {
+  const len = annContentEl.value.length;
+  annCounterEl.textContent = len ? '内容 ' + len + ' 字符' : '';
+}
+
+annContentEl.addEventListener('input', updateAnnCounter);
+
+$('#announcement-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const status = $('#announcement-status');
+  const content = annContentEl.value;
+  if (!content.trim()) {
+    notice(status, '公告内容不能为空。', 'error');
+    return;
+  }
+  const btn = $('#announcement-submit');
+  btn.disabled = true;
+  notice(status, '正在签名并提交…', 'info');
+  try {
+    const data = await signedRequest('POST', '/api/admin/announcement', { content });
+    status.textContent = '';
+    status.dataset.kind = 'ok';
+    status.hidden = false;
+    status.appendChild(document.createTextNode('公告已保存，GitHub Actions 约一分钟后完成部署。'));
+    if (data.commitUrl) {
+      status.appendChild(document.createTextNode(' 提交记录：'));
+      const link = el('a', null, data.commitUrl);
+      link.href = data.commitUrl;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      status.appendChild(link);
+    }
+  } catch (err) {
+    notice(status, '保存失败：' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// ---------- 侧边栏链接 ----------
+
+const linksContentEl = $('#links-content');
+const linksCounterEl = $('#links-counter');
+
+function updateLinksCounter() {
+  const lines = linksContentEl.value.split('\n').filter((l) => l.trim());
+  linksCounterEl.textContent = lines.length ? lines.length + ' 条链接' : '';
+}
+
+linksContentEl.addEventListener('input', updateLinksCounter);
+
+// 把链接数组还原成「名称 网址」每行一条的文本
+function linksToText(list) {
+  return (list || [])
+    .filter((l) => l && l.label && l.url)
+    .map((l) => l.label + ' ' + l.url)
+    .join('\n');
+}
+
+// 解析「名称 网址」格式；也接受 JSON 数组
+function textToLinks(text) {
+  const raw = String(text || '').trim();
+  if (!raw) return [];
+  if (raw.startsWith('[')) {
+    try {
+      const arr = JSON.parse(raw);
+      if (Array.isArray(arr)) return arr;
+    } catch {
+      throw new Error('JSON 格式不合法');
+    }
+  }
+  const links = [];
+  for (const line of raw.split('\n')) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const idx = trimmed.search(/\s/);
+    if (idx === -1) throw new Error('每行需要「名称 网址」两个部分：' + trimmed);
+    const label = trimmed.slice(0, idx).trim();
+    const url = trimmed.slice(idx).trim();
+    if (!label || !url) throw new Error('格式不正确：' + trimmed);
+    links.push({ label, url });
+  }
+  return links;
+}
+
+$('#links-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const status = $('#links-status');
+  let links;
+  try {
+    links = textToLinks(linksContentEl.value);
+  } catch (err) {
+    notice(status, err.message, 'error');
+    return;
+  }
+  const btn = $('#links-submit');
+  btn.disabled = true;
+  notice(status, '正在签名并提交…', 'info');
+  try {
+    const data = await signedRequest('POST', '/api/admin/links', { links });
+    status.textContent = '';
+    status.dataset.kind = 'ok';
+    status.hidden = false;
+    status.appendChild(document.createTextNode('链接已保存，GitHub Actions 约一分钟后完成部署。'));
+    if (data.commitUrl) {
+      status.appendChild(document.createTextNode(' 提交记录：'));
+      const link = el('a', null, data.commitUrl);
+      link.href = data.commitUrl;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      status.appendChild(link);
+    }
+  } catch (err) {
+    notice(status, '保存失败：' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+// 初始化公告与链接
+annContentEl.value = window.BLOG_ANNOUNCEMENT || '';
+updateAnnCounter();
+linksContentEl.value = linksToText(window.BLOG_LINKS || []);
+updateLinksCounter();
+
 // ---------- 初始化 ----------
 
 if (!api) {

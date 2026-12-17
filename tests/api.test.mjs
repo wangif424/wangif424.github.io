@@ -298,6 +298,38 @@ try {
   const emptyProfile = await signed('POST', '/api/admin/profile', { format: 'md', content: '   ' });
   check('空内容返回 400', emptyProfile.status === 400);
 
+  console.log('\n[公告与链接]');
+  const unsignedAnn = await fetch(BASE + '/api/admin/announcement', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: ORIGIN },
+    body: JSON.stringify({ content: 'x' })
+  });
+  check('未签名保存公告返回 401', unsignedAnn.status === 401);
+
+  const savedAnn = await signed('POST', '/api/admin/announcement', { content: '临时维护通知' });
+  const savedAnnBody = await savedAnn.json();
+  check('签名保存公告返回 200', savedAnn.status === 200 && savedAnnBody.ok === true, JSON.stringify(savedAnnBody));
+  check('公告写入 pages/announcement.md', files.has('pages/announcement.md'));
+  if (files.has('pages/announcement.md')) {
+    const annText = Buffer.from(files.get('pages/announcement.md').content, 'base64').toString('utf8');
+    check('公告内容完整写入', annText.includes('临时维护通知'));
+  }
+  const emptyAnn = await signed('POST', '/api/admin/announcement', { content: '  ' });
+  check('空公告返回 400', emptyAnn.status === 400);
+
+  const savedLinks = await signed('POST', '/api/admin/links', { links: [{ label: 'GitHub', url: 'https://github.com/wangif424' }] });
+  const savedLinksBody = await savedLinks.json();
+  check('签名保存链接返回 200', savedLinks.status === 200 && savedLinksBody.ok === true, JSON.stringify(savedLinksBody));
+  check('链接写入 pages/links.json', files.has('pages/links.json'));
+  if (files.has('pages/links.json')) {
+    const linkText = Buffer.from(files.get('pages/links.json').content, 'base64').toString('utf8');
+    check('链接内容写入正确', linkText.includes('GitHub') && linkText.includes('https://github.com/wangif424'));
+  }
+  const badLink = await signed('POST', '/api/admin/links', { links: [{ label: '坏链接', url: 'javascript:alert(1)' }] });
+  check('非法协议链接返回 400', badLink.status === 400);
+  const noUrlLink = await signed('POST', '/api/admin/links', { links: [{ label: '没地址' }] });
+  check('缺少地址的链接返回 400', noUrlLink.status === 400);
+
   const persisted = JSON.parse(await readFile(path.join(TMP, 'comments.json'), 'utf8'));
   check('评论已落盘', persisted.comments.length === 2);
   check('落盘数据只存 IP 哈希', persisted.comments.every((c) => typeof c.ipHash === 'string' && c.ipHash.length === 64));

@@ -33,7 +33,7 @@ function absoluteUrl(config, path) {
   }
 }
 
-function page({ config, title, description, canonicalPath, body, scripts = [], bodyClass = '' }) {
+function page({ config, title, description, canonicalPath, body, scripts = [], bodyClass = '', sidebar = null, stickyHeader = false }) {
   const base = config.basePath || '';
   const fullTitle = title ? title + ' · ' + config.siteName : config.siteName;
   const desc = description || config.siteDescription || '';
@@ -68,8 +68,9 @@ ${ogUrlTag}
 <link rel="apple-touch-icon" href="${base}/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="${base}/assets/style.css">
 </head>
-<body class="${bodyClass}">
+<body class="${bodyClass}${stickyHeader ? ' has-sticky-header' : ''}${sidebar ? ' has-sidebar' : ''}">
 <a class="skip-link" href="#main">跳到正文</a>
+<button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="打开侧边栏" aria-expanded="false">☰</button>
 <header class="site-header">
   <a class="brand" href="${base}/">${escapeHtml(config.siteName)}</a>
   <nav class="nav">
@@ -79,16 +80,24 @@ ${ogUrlTag}
     <a href="${base}/rss.xml">RSS</a>
     <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深浅色主题" title="切换深浅色主题">◐</button>
   </nav>
+  ${stickyHeader ? '<a class="header-home" href="' + base + '/" title="返回主页">← 返回主页</a>' : ''}
 </header>
+<div class="layout${sidebar ? ' has-sidebar' : ''}">
+${sidebar ? renderSidebar(sidebar, config) : ''}
+<div class="content">
 <main id="main">
 ${body}
 </main>
+</div>
+</div>
+<div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
 <footer class="site-footer">
   <p>© ${year} ${escapeHtml(config.author || '')}${footerNote}</p>
   <p class="footer-links"><a href="${base}/rss.xml">RSS</a><span aria-hidden="true">·</span><a href="${base}/admin/">控制面板</a></p>
 </footer>
 <script>window.BLOG_CONFIG = ${safeJson(clientConfig)};</script>
 <script type="module" src="${base}/assets/background.js"></script>
+${sidebar ? '<script type="module" src="' + base + '/assets/quotes.js"></script>\n<script type="module" src="' + base + '/assets/sidebar.js"></script>' : ''}
 <script type="module" src="${base}/assets/site.js"></script>
 ${scriptTags}
 </body>
@@ -122,7 +131,95 @@ function pagination(base, pageNo, totalPages) {
   return html;
 }
 
-export function renderHome({ config, posts, page: pageNo, totalPages, totalPosts }) {
+// ---------- 侧边栏 ----------
+
+function sidebarSection(title, inner, extraClass) {
+  return '<section class="sb-section' + (extraClass ? ' ' + extraClass : '') + '">' +
+    '<h2 class="sb-title">' + escapeHtml(title) + '</h2>' +
+    inner +
+  '</section>';
+}
+
+export function renderSidebar(sidebar, config) {
+  const base = config.basePath || '';
+  const s = sidebar || {};
+  const meta = s.meta || {};
+
+  // 头像 + 名字
+  const avatar = s.avatar
+    ? '<img class="sb-avatar" src="' + base + escapeHtml(s.avatar) + '" alt="' + escapeHtml(s.displayName || config.author || '') + '" width="72" height="72">'
+    : '<div class="sb-avatar sb-avatar-fallback" aria-hidden="true"></div>';
+  const identity = '<div class="sb-identity">' +
+    '<a class="sb-avatar-link" href="' + base + escapeHtml(s.avatarLink || '/profile/') + '" title="前往个人主页">' + avatar + '</a>' +
+    '<a class="sb-name" href="' + base + escapeHtml(s.avatarLink || '/profile/') + '">' + escapeHtml(s.displayName || config.author || '') + '</a>' +
+    (s.bio ? '<p class="sb-bio">' + escapeHtml(s.bio) + '</p>' : '') +
+  '</div>';
+
+  // 公告
+  const announcement = s.announcementHtml
+    ? '<div class="sb-announcement"><p class="sb-announcement-label">公告</p><div class="sb-announcement-body prose">' + s.announcementHtml + '</div></div>'
+    : '';
+
+  // 最新文章
+  const recent = (s.recentPosts || []).slice(0, 5).map((p) =>
+    '<li class="sb-post"><a href="' + base + p.url + '">' + escapeHtml(p.title) + '</a>' +
+    '<time datetime="' + escapeHtml(p.date) + '">' + escapeHtml(p.date) + '</time></li>'
+  ).join('');
+  const recentBlock = recent
+    ? '<ul class="sb-post-list">' + recent + '</ul>'
+    : '<p class="sb-empty">还没有文章</p>';
+
+  // 每日一言
+  const quote = '<div class="sb-quote" id="sb-quote" data-quote-target><p class="sb-quote-text">正在挑选今日一言…</p></div>';
+
+  // 标签
+  const tags = (s.tags || []).slice(0, 24).map((t) =>
+    '<a class="sb-tag" href="' + base + '/tags/' + encodeURIComponent(t.slug) + '/">' + escapeHtml(t.name) +
+    '<span class="sb-tag-count">' + t.count + '</span></a>'
+  ).join('');
+  const tagsBlock = tags
+    ? '<div class="sb-tags">' + tags + '</div>'
+    : '<p class="sb-empty">还没有标签</p>';
+
+  // 归档时间线
+  const archives = (s.archives || []).map((a) =>
+    '<div class="sb-archive"><a class="sb-archive-link" href="' + base + '/archive/#' + escapeHtml(a.slug) + '">' +
+    escapeHtml(a.label) + '</a><span class="sb-archive-count">' + a.count + '</span></div>'
+  ).join('');
+  const archiveBlock = archives
+    ? '<div class="sb-archives">' + archives + '</div>'
+    : '<p class="sb-empty">还没有归档</p>';
+
+  // 站点统计
+  const stats = s.stats
+    ? '<ul class="sb-stats">' +
+        '<li><span class="sb-stat-value">' + s.stats.posts + '</span><span class="sb-stat-label">文章</span></li>' +
+        '<li><span class="sb-stat-value">' + s.stats.tags + '</span><span class="sb-stat-label">标签</span></li>' +
+        '<li><span class="sb-stat-value">' + s.stats.words + '</span><span class="sb-stat-label">字数</span></li>' +
+      '</ul>'
+    : '';
+
+  // 友链与外部链接
+  const links = (s.links || []).map((l) =>
+    '<a class="sb-link" href="' + escapeHtml(l.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(l.label) + '</a>'
+  ).join('');
+  const linksBlock = links ? '<div class="sb-links">' + links + '</div>' : '';
+
+  return '<aside class="sidebar" id="sidebar" aria-label="侧边栏">' +
+    '<div class="sb-scroll">' +
+      identity +
+      (announcement ? sidebarSection('公告', announcement, 'sb-section-announcement') : '') +
+      sidebarSection('最新文章', recentBlock) +
+      sidebarSection('每日一言', quote, 'sb-section-quote') +
+      sidebarSection('标签', tagsBlock) +
+      sidebarSection('归档', archiveBlock) +
+      (stats ? sidebarSection('统计', stats) : '') +
+      (linksBlock ? sidebarSection('链接', linksBlock) : '') +
+    '</div>' +
+  '</aside>';
+}
+
+export function renderHome({ config, posts, page: pageNo, totalPages, totalPosts, sidebar }) {
   const base = config.basePath || '';
   const list = posts.length
     ? '<ul class="post-list" id="post-list">\n' + posts.map((p) => postItem(p, base)).join('\n') + '\n</ul>'
@@ -144,7 +241,8 @@ export function renderHome({ config, posts, page: pageNo, totalPages, totalPosts
     config,
     title: pageNo > 1 ? '第 ' + pageNo + ' 页' : '',
     canonicalPath: pageNo > 1 ? '/page/' + pageNo + '/' : '/',
-    body
+    body,
+    sidebar
   });
 }
 
@@ -184,7 +282,7 @@ function postNavLink(p, label, base) {
     '</a>';
 }
 
-export function renderPost({ config, post, prev, next }) {
+export function renderPost({ config, post, prev, next, sidebar }) {
   const base = config.basePath || '';
   const toc = post.toc && post.toc.length >= 3
     ? '<nav class="toc" aria-label="目录"><h2>目录</h2><ul>' +
@@ -225,11 +323,13 @@ export function renderPost({ config, post, prev, next }) {
     description: post.summary,
     canonicalPath: post.url,
     body,
-    scripts: ['/assets/comments.js']
+    scripts: ['/assets/comments.js'],
+    sidebar,
+    stickyHeader: true
   });
 }
 
-export function renderTagsIndex({ config, tags }) {
+export function renderTagsIndex({ config, tags, sidebar }) {
   const base = config.basePath || '';
   const cloud = tags.length
     ? '<ul class="tag-cloud">' + tags.map((t) =>
@@ -237,20 +337,20 @@ export function renderTagsIndex({ config, tags }) {
         '<span class="tag-count">' + t.posts.length + '</span></a></li>').join('') + '</ul>'
     : '<p class="empty">文章还没有打标签。</p>';
   const body = '<section class="hero"><h1>标签</h1><p>共 ' + tags.length + ' 个标签</p></section>' + cloud;
-  return page({ config, title: '标签', canonicalPath: '/tags/', body });
+  return page({ config, title: '标签', canonicalPath: '/tags/', body, sidebar });
 }
 
-export function renderTag({ config, tag }) {
+export function renderTag({ config, tag, sidebar }) {
   const base = config.basePath || '';
   const body = '<section class="hero">' +
     '<h1>#' + escapeHtml(tag.name) + '</h1>' +
     '<p>共 ' + tag.posts.length + ' 篇文章 · <a href="' + base + '/tags/">查看全部标签</a></p>' +
     '</section>' +
     '<ul class="post-list">' + tag.posts.map((p) => postItem(p, base)).join('\n') + '</ul>';
-  return page({ config, title: '#' + tag.name, canonicalPath: '/tags/' + tag.slug + '/', body });
+  return page({ config, title: '#' + tag.name, canonicalPath: '/tags/' + tag.slug + '/', body, sidebar });
 }
 
-export function renderProfile({ config, profile }) {
+export function renderProfile({ config, profile, sidebar }) {
   const content = profile.format === 'html'
     ? '<iframe class="html-post" id="html-post" title="' + escapeHtml(profile.title) + '" sandbox="allow-scripts allow-forms allow-popups" srcdoc="' + escapeHtml(profile.html) + '"></iframe>' +
       '<p class="html-post-note">个人主页的 HTML 内容在隔离的沙盒 iframe 中渲染，其中的脚本无法访问博客本身的数据。</p>'
@@ -275,14 +375,19 @@ export function renderProfile({ config, profile }) {
     title: profile.title,
     description: profile.summary || config.siteDescription,
     canonicalPath: '/profile/',
-    body
+    body,
+    sidebar
   });
 }
 
-export function renderAdmin({ config, profile }) {
+export function renderAdmin({ config, profile, announcement, links }) {
   const base = config.basePath || '';
   const profileData = profile || { format: 'md', title: '个人主页', content: '' };
-  const body = `<script>window.BLOG_PROFILE = ${safeJson({ format: profileData.format, title: profileData.title, content: profileData.content })};</script>
+  const annContent = announcement || '';
+  const linkList = Array.isArray(links) ? links : [];
+  const body = `<script>window.BLOG_PROFILE = ${safeJson({ format: profileData.format, title: profileData.title, content: profileData.content })};
+window.BLOG_ANNOUNCEMENT = ${safeJson(annContent)};
+window.BLOG_LINKS = ${safeJson(linkList)};</script>
 <section class="admin">
   <h1>控制面板</h1>
   <p class="admin-hint">发布文章、删除文章和管理评论都需要 RSA 私钥签名验证。私钥只在你的浏览器内存中使用，不会上传到任何服务器。</p>
@@ -419,6 +524,36 @@ export function renderAdmin({ config, profile }) {
   </div>
 
   <div class="card">
+    <h2><span class="step">4</span>公告</h2>
+    <p class="hint">公告会显示在侧边栏顶部，支持 Markdown。保存同样需要私钥签名。</p>
+    <form id="announcement-form" autocomplete="off">
+      <div class="field">
+        <textarea id="announcement-content" rows="6" spellcheck="false" placeholder="写一条公告…"></textarea>
+      </div>
+      <div class="form-foot">
+        <span class="counter" id="announcement-counter"></span>
+        <button type="submit" class="btn" id="announcement-submit">签名并保存</button>
+      </div>
+      <div class="notice" id="announcement-status" hidden></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2><span class="step">5</span>侧边栏链接</h2>
+    <p class="hint">每行一条，格式：<code>名称 网址</code>（用空格分隔）。地址需以 http://、https:// 或 / 开头。</p>
+    <form id="links-form" autocomplete="off">
+      <div class="field">
+        <textarea id="links-content" rows="8" spellcheck="false" placeholder="GitHub https://github.com/wangif424&#10;RSS /rss.xml"></textarea>
+      </div>
+      <div class="form-foot">
+        <span class="counter" id="links-counter"></span>
+        <button type="submit" class="btn" id="links-submit">签名并保存</button>
+      </div>
+      <div class="notice" id="links-status" hidden></div>
+    </form>
+  </div>
+
+  <div class="card">
     <h2>文章管理</h2>
     <div class="admin-list" id="post-admin-list"><p class="hint">加载中…</p></div>
   </div>
@@ -434,10 +569,10 @@ export function renderAdmin({ config, profile }) {
   return page({ config, title: '控制面板', canonicalPath: '/admin/', body, scripts: ['/assets/admin.js'], bodyClass: 'admin-page' });
 }
 
-export function render404({ config }) {
+export function render404({ config, sidebar }) {
   const base = config.basePath || '';
   const body = '<section class="hero"><h1>404</h1><p>页面不存在。<a href="' + base + '/">回到首页</a></p></section>';
-  return page({ config, title: '404', canonicalPath: '/404.html', body });
+  return page({ config, title: '404', canonicalPath: '/404.html', body, sidebar });
 }
 
 export function renderRss({ config, posts }) {

@@ -7,6 +7,12 @@
   "apiBase": "https://8.210.112.191",
   "postsPerPage": 10,
   "footerNote": "保持好奇，持续记录",
+  "sidebar": {
+    "avatar": "/assets/avatar.jpg",
+    "avatarLink": "/profile/",
+    "displayName": "wangif424",
+    "bio": "保持好奇，持续记录"
+  },
   "comment": {
     "nameMaxLength": 20,
     "maxLength": 500
