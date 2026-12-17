@@ -49,7 +49,7 @@ async function signed(method, urlPath, payload) {
 }
 
 async function readRemoteLinks() {
-  const r = await fetchRetry('https://api.github.com/repos/' + REPO + '/contents/' + FILE + '?ref=main', {
+  const r = await fetchRetry('https://api.github.com/repos/' + REPO + '/contents/' + FILE + '?ref=main&t=' + Date.now(), {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'blog-e2e' }
   });
   if (!r.ok) return null;

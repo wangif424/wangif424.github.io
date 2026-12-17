@@ -51,7 +51,7 @@ async function fetchRetry(url, options, tries) {
 }
 
 async function repoFile(file) {
-  const r = await fetchRetry('https://api.github.com/repos/' + REPO + '/contents/' + file + '?ref=main', {
+  const r = await fetchRetry('https://api.github.com/repos/' + REPO + '/contents/' + file + '?ref=main&t=' + Date.now(), {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'blog-e2e' }
   });
   if (r.status !== 200) return { status: r.status, text: '' };
@@ -60,6 +60,10 @@ async function repoFile(file) {
 }
 
 const MARK = '联调公告' + Date.now();
+
+// 先记住线上真实内容，测试结束后原样还原（避免覆盖用户自己的链接与分组）
+const originalAnn = (await repoFile('pages/announcement.md')).text;
+const originalLinks = JSON.parse((await repoFile('pages/links.json')).text);
 
 console.log('\n[1] 线上侧边栏渲染');
 const home = await (await fetchRetry(ORIGIN + '/')).text();
@@ -105,15 +109,12 @@ for (let i = 0; i < 24; i++) {
 check('线上侧边栏显示新公告', siteOk);
 
 console.log('\n[5] 还原');
-const restoreAnn = await signed('POST', '/api/admin/announcement', { content: '欢迎来到我的博客。这里会放一些临时通知，更新记录或重要说明。' });
+const restoreAnn = await signed('POST', '/api/admin/announcement', { content: originalAnn });
 check('还原公告返回 200', restoreAnn.status === 200);
-const restoreLinks = await signed('POST', '/api/admin/links', { links: [
-  { label: 'GitHub', url: 'https://github.com/wangif424' },
-  { label: 'Codeforces', url: 'https://codeforces.com/profile/wangif424' },
-  { label: 'AtCoder', url: 'https://atcoder.jp/users/wangif424' },
-  { label: 'RSS', url: '/rss.xml' }
-] });
+const restoreLinks = await signed('POST', '/api/admin/links', { links: originalLinks });
 check('还原链接返回 200', restoreLinks.status === 200);
+const afterRestore = await repoFile('pages/links.json');
+check('还原后链接内容与测试前一致', afterRestore.text.trim() === JSON.stringify(originalLinks, null, 2).trim(), afterRestore.text.slice(0, 160));
 
 console.log('\n结果: ' + pass + ' 项通过, ' + fail + ' 项失败');
 process.exit(fail ? 1 : 0);

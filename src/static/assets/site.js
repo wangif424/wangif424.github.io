@@ -107,3 +107,49 @@ if (frame) {
     frame.style.height = height + 'px';
   });
 }
+
+// 文章目录：跟随滚动高亮当前章节
+const tocNav = document.getElementById('toc');
+if (tocNav) {
+  const links = Array.from(tocNav.querySelectorAll('a[href^="#"]'));
+  const items = links
+    .map((a) => {
+      const id = decodeURIComponent(a.getAttribute('href').slice(1));
+      const heading = document.getElementById(id);
+      return heading ? { a, heading, li: a.parentElement } : null;
+    })
+    .filter(Boolean);
+
+  if (items.length) {
+    let active = null;
+    const setActive = (item) => {
+      if (!item || active === item) return;
+      if (active) active.li.classList.remove('active');
+      active = item;
+      item.li.classList.add('active');
+    };
+
+    // 滚动时取当前视口上缘附近的最后一个标题
+    const onScroll = () => {
+      const line = 120;
+      let current = items[0];
+      for (const item of items) {
+        const top = item.heading.getBoundingClientRect().top;
+        if (top - line <= 0) current = item;
+        else break;
+      }
+      setActive(current);
+    };
+
+    let ticking = false;
+    window.addEventListener('scroll', () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        onScroll();
+      });
+    }, { passive: true });
+    onScroll();
+  }
+}

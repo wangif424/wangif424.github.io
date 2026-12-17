@@ -67,6 +67,7 @@ ${ogUrlTag}
 <link rel="icon" type="image/jpeg" sizes="32x32" href="${base}/assets/favicon-32.jpg">
 <link rel="apple-touch-icon" href="${base}/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="${base}/assets/style.css">
+<link rel="stylesheet" href="${base}/assets/katex/katex.min.css">
 </head>
 <body class="${bodyClass}${stickyHeader ? ' has-sticky-header' : ''}${sidebar ? ' has-sidebar' : ''}">
 <a class="skip-link" href="#main">跳到正文</a>
@@ -292,9 +293,9 @@ function postNavLink(p, label, base) {
 export function renderPost({ config, post, prev, next, sidebar }) {
   const base = config.basePath || '';
   const toc = post.toc && post.toc.length >= 3
-    ? '<nav class="toc" aria-label="目录"><h2>目录</h2><ul>' +
+    ? '<aside class="toc-float"><nav class="toc" id="toc" aria-label="目录"><h2>目录</h2><ul>' +
         post.toc.map((i) => '<li class="toc-l' + i.depth + '"><a href="#' + escapeHtml(i.id) + '">' + escapeHtml(i.text) + '</a></li>').join('') +
-      '</ul></nav>'
+      '</ul></nav></aside>'
     : '';
 
   const content = post.format === 'html'

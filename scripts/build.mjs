@@ -20,6 +20,7 @@ import {
   renderSitemap,
   tagSlug
 } from '../src/render.mjs';
+import { prepareMath, renderMath, stripMathTokens } from '../src/math.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -53,7 +54,7 @@ function createMarked(toc) {
         const inner = this.parser.parseInline(token.tokens);
         const id = slugify(token.text);
         if (token.depth === 2 || token.depth === 3) {
-          toc.push({ id, depth: token.depth, text: token.text });
+          toc.push({ id, depth: token.depth, text: stripMathTokens(token.text) });
         }
         return '<h' + token.depth + ' id="' + id + '">' + inner + '</h' + token.depth + '>\n';
       },
@@ -310,7 +311,8 @@ async function main() {
   for (const post of posts) {
     if (post.format === 'md') {
       const toc = [];
-      post.html = createMarked(toc).parse(post.content);
+      const prepared = prepareMath(post.content);
+      post.html = renderMath(createMarked(toc).parse(prepared.text), prepared.store);
       post.toc = toc;
     } else {
       post.html = wrapHtmlPost(post.content, post.slug);
@@ -400,7 +402,8 @@ async function main() {
   // 个人主页
   const profile = await loadProfile();
   if (profile.format === 'md') {
-    profile.html = createMarked([]).parse(profile.content);
+    const preparedProfile = prepareMath(profile.content);
+    profile.html = renderMath(createMarked([]).parse(preparedProfile.text), preparedProfile.store);
   } else {
     profile.html = wrapHtmlPost(profile.content, 'profile');
   }
@@ -435,6 +438,16 @@ async function main() {
     path.join(ROOT, 'node_modules', 'marked', 'lib', 'marked.esm.js'),
     path.join(DIST, 'assets', 'vendor', 'marked.esm.js')
   );
+
+  // KaTeX 样式与字体随站点一起发布，公式渲染完全本地化，不依赖任何 CDN
+  const katexDist = path.join(ROOT, 'node_modules', 'katex', 'dist');
+  const katexOut = path.join(DIST, 'assets', 'katex');
+  await fs.mkdir(path.join(katexOut, 'fonts'), { recursive: true });
+  await fs.copyFile(path.join(katexDist, 'katex.min.css'), path.join(katexOut, 'katex.min.css'));
+  for (const file of await fs.readdir(path.join(katexDist, 'fonts'))) {
+    if (!file.endsWith('.woff2') && !file.endsWith('.woff')) continue;
+    await fs.copyFile(path.join(katexDist, 'fonts', file), path.join(katexOut, 'fonts', file));
+  }
 
   console.log('[build] 共 ' + posts.length + ' 篇文章，' + tagList.length + ' 个标签，输出到 dist/');
 }

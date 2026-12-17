@@ -35,7 +35,7 @@ async function signed(method, path, payload) {
 }
 
 async function repoFile(file) {
-  const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + file + '?ref=main', {
+  const r = await fetch('https://api.github.com/repos/' + REPO + '/contents/' + file + '?ref=main&t=' + Date.now(), {
     headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'blog-e2e' }
   });
   if (r.status !== 200) return { status: r.status, text: '' };
