@@ -154,7 +154,7 @@ function commentsSection(post, config) {
     '<div class="notice" id="comment-status" hidden></div>' +
     '<form class="comment-form" id="comment-form" autocomplete="off">' +
       '<div class="field">' +
-        '<label for="comment-author">临时昵称（无需登录）</label>' +
+        '<label for="comment-author">昵称</label>' +
         '<div class="name-row">' +
           '<input type="text" id="comment-author" name="author" maxlength="' + nameMax + '" required>' +
           '<button type="button" class="btn ghost" id="comment-reroll">换一个</button>' +

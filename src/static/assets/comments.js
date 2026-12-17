@@ -1,4 +1,4 @@
-// 免登录评论：临时昵称 + 后端限流
+// 免登录评论：昵称 + 后端限流
 const cfg = window.BLOG_CONFIG || {};
 const api = (cfg.apiBase || '').replace(/\/$/, '');
 const section = document.getElementById('comments');
