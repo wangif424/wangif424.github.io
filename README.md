@@ -11,7 +11,7 @@
 
 ```
 posts/            文章源文件，文件名即链接标识（如 hello-world.md）
-pages/            个人主页源文件（profile.md 或 profile.html）
+pages/            个人主页源文件（profile.md 或 profile.html），已排除在 git 之外，由控制面板直接写入仓库
 src/              页面模板与前端静态资源
 scripts/          构建、本地预览、密钥生成
 server/           后端（Node 内置模块，无第三方依赖）

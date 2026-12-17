@@ -71,6 +71,7 @@ $empty = $false
 try {
   $latest = Invoke-Gh 'GET' ('/repos/' + $login + '/' + $repo + '/commits/main') $null
   $parent = $latest.sha
+  $baseTree = $latest.commit.tree.sha
 } catch {
   if ($_.Exception.Message -match 'empty|409|404|not found') { $empty = $true } else { throw }
 }
@@ -119,7 +120,10 @@ foreach ($f in $files) {
 }
 
 # 6. 生成 tree、commit 并更新 main 分支
-$newTree = Invoke-Gh 'POST' ('/repos/' + $login + '/' + $repo + '/git/trees') @{ tree = $tree }
+# 必须带 base_tree：以当前远程提交为基底做增量修改，否则不在本地索引里的文件（控制面板上传的文章、个人主页）会被整体删除
+$treeBody = @{ tree = $tree }
+if ($baseTree) { $treeBody.base_tree = $baseTree }
+$newTree = Invoke-Gh 'POST' ('/repos/' + $login + '/' + $repo + '/git/trees') $treeBody
 if (-not $parent) { throw '没有拿到父提交，无法追加提交' }
 $message = 'chore: 同步博客'
 if ($bootstrapped) { $message = 'chore: 初始化博客' }

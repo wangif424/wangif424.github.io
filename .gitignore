@@ -4,6 +4,7 @@ keys/
 server/data/
 server/.env
 deploy/server.env
+pages/profile.md
 .test-tmp/
 *.log
 .DS_Store

@@ -16,6 +16,7 @@ $headers = @{
   'User-Agent' = 'personal-blog-setup'
 }
 
+$script:lastStatus = 0
 function Invoke-Gh($method, $path, $body) {
   $params = @{ Uri = ('https://api.github.com' + $path); Headers = $headers; Method = $method; ErrorAction = 'Stop' }
   if ($null -ne $body) {
@@ -23,8 +24,11 @@ function Invoke-Gh($method, $path, $body) {
     $params.ContentType = 'application/json'
   }
   try {
+    $script:lastStatus = 0
     return Invoke-RestMethod @params
   } catch {
+    $script:lastStatus = 0
+    try { $script:lastStatus = [int]$_.Exception.Response.StatusCode } catch {}
     $status = ''
     $detail = $_.Exception.Message
     $resp = $_.Exception.Response
@@ -45,7 +49,20 @@ foreach ($probe in @('site.config.json', 'scripts/build.mjs', '.github/workflows
   try {
     Invoke-Gh 'GET' ($apiRepo + '/contents/' + $probe + '?ref=main') $null | Out-Null
   } catch {
-    $missing += $probe
+    if ($script:lastStatus -eq 404) {
+      $missing += $probe
+    } else {
+      Write-Host ''
+      Write-Host ('检查 ' + $probe + ' 时出错（HTTP ' + $script:lastStatus + '）：')
+      Write-Host ('  ' + $_.Exception.Message)
+      Write-Host ''
+      if ($script:lastStatus -eq 401) {
+        Write-Host '令牌无效或已过期。请在私密输入框重新填一个有效的 GitHub 令牌（勾选 repo 与 workflow）。'
+      } else {
+        Write-Host '请检查网络连接后重试。'
+      }
+      exit 1
+    }
   }
 }
 if ($missing.Count -gt 0) {
@@ -53,6 +70,7 @@ if ($missing.Count -gt 0) {
   Write-Host '为了不覆盖已有内容，脚本到此停止。'
   exit 1
 }
+Write-Host '远程仓库确认是本博客，继续上传。'
 $latest = Invoke-Gh 'GET' ($apiRepo + '/commits/main') $null
 $parent = $latest.sha
 Write-Host ('当前远程 tree: ' + $latest.commit.tree.sha)
@@ -60,6 +78,7 @@ Write-Host ('当前远程提交: ' + $parent)
 
 Write-Host ''
 Write-Host '== 2. 上传文件 =='
+# pages/profile.md 已从 git 索引移除（见 .gitignore），完全由控制面板管理，同步时不会涉及
 $files = git ls-files
 if (-not $files) { throw '没有可上传的文件' }
 $tree = @()

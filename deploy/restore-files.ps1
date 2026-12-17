@@ -41,11 +41,7 @@ function Invoke-Gh($method, $path, $body) {
 
 # 需要恢复的文件：源提交 -> 仓库路径
 $plan = @(
-  @{ src = 'ed41c6749f85734a1cce5507007b15dae106734f'; path = 'posts/ccpc-2026-ls.md' },
-  @{ src = 'ed41c6749f85734a1cce5507007b15dae106734f'; path = 'posts/icpc-2026-sy.md' },
-  @{ src = 'ed41c6749f85734a1cce5507007b15dae106734f'; path = 'posts/post-20261217-1921.md' },
   @{ src = '9f144f8'; path = 'pages/profile.md' }
-  # 只恢复个人主页时，把上面三行 posts/ 计划的注释掉即可
 )
 
 Write-Host '== 1. 取出历史版本内容 =='
@@ -104,7 +100,7 @@ for ($i = 0; $i -lt 30; $i++) {
 
 Write-Host ''
 Write-Host '== 4. 校验 =='
-foreach ($p in @('posts/ccpc-2026-ls.md','posts/icpc-2026-sy.md','posts/post-20261217-1921.md','pages/profile.md')) {
+foreach ($p in @('pages/profile.md')) {
   try {
     $f = Invoke-Gh 'GET' ($apiRepo + '/contents/' + $p + '?ref=main') $null
     Write-Host ('  OK  ' + $p + '  ' + $f.size + ' 字节')
