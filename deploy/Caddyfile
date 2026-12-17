@@ -1,0 +1,18 @@
+{
+	# 直接用 IP 访问时浏览器不带 SNI，这里指定默认证书
+	default_sni 8.210.112.191
+	# 80 端口被 Apache 占用：ACME HTTP-01 验证改由 Apache 转发到 8788
+	http_port 8788
+	auto_https disable_redirects
+}
+
+https://8.210.112.191 {
+	tls {
+		issuer acme {
+			# Let's Encrypt 的 IP 证书只签发 6 天有效期，Caddy 会自动续期
+			profile shortlived
+			disable_tlsalpn_challenge
+		}
+	}
+	reverse_proxy 127.0.0.1:8787
+}

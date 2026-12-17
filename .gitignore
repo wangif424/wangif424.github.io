@@ -1,0 +1,9 @@
+node_modules/
+dist/
+keys/
+server/data/
+server/.env
+deploy/server.env
+.test-tmp/
+*.log
+.DS_Store

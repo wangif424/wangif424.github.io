@@ -1,0 +1,14 @@
+{
+  "siteName": "我的博客",
+  "siteDescription": "写点技术、读书和生活的记录。",
+  "author": "博主",
+  "siteUrl": "https://wangif424.github.io",
+  "basePath": "",
+  "apiBase": "https://8.210.112.191",
+  "postsPerPage": 10,
+  "footerNote": "保持好奇，持续记录",
+  "comment": {
+    "nameMaxLength": 20,
+    "maxLength": 500
+  }
+}

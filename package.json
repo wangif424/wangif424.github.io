@@ -1,0 +1,18 @@
+{
+  "name": "personal-blog",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "个人博客：Markdown/HTML 渲染 + 免登录评论 + RSA 密钥控制面板",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && node scripts/serve.mjs",
+    "serve": "node scripts/serve.mjs",
+    "keygen": "node scripts/keygen.mjs"
+  },
+  "dependencies": {
+    "gray-matter": "^4.0.3",
+    "highlight.js": "^11.10.0",
+    "marked": "^15.0.0"
+  }
+}
