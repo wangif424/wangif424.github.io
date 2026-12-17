@@ -1,22 +1,7 @@
 [
   {
-    "label": "GitHub",
-    "url": "https://github.com/wangif424",
+    "label": "联调链接",
+    "url": "https://example.com",
     "group": "follow"
-  },
-  {
-    "label": "Codeforces",
-    "url": "https://codeforces.com/profile/wangif424",
-    "group": "follow"
-  },
-  {
-    "label": "AtCoder",
-    "url": "https://atcoder.jp/users/wangif424",
-    "group": "follow"
-  },
-  {
-    "label": "Deyu的博客",
-    "url": "https://leiyuhao606.github.io/",
-    "group": "friends"
   }
 ]
