@@ -6,8 +6,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const BASE = process.env.BLOG_API_BASE || 'https://wangif424.top';
-const ORIGIN = process.env.BLOG_ORIGIN || 'https://wangif424.top';
+const BASE = process.env.BLOG_API_BASE || 'https://blog.wangif424.top';
+const ORIGIN = process.env.BLOG_ORIGIN || 'https://blog.wangif424.top';
 const REPO = process.env.BLOG_REPO || 'wangif424/wangif424.github.io';
 const FILE = 'pages/links.json';
 

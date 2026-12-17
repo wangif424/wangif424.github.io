@@ -2,9 +2,9 @@
   "siteName": "wangif424的博客",
   "siteDescription": "写点技术、读书和生活的记录。",
   "author": "wangif424",
-  "siteUrl": "https://wangif424.top",
+  "siteUrl": "https://blog.wangif424.top",
   "basePath": "",
-  "apiBase": "https://wangif424.top",
+  "apiBase": "https://blog.wangif424.top",
   "postsPerPage": 10,
   "footerNote": "保持好奇，持续记录",
   "sidebar": {
