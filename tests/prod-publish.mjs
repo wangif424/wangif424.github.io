@@ -96,7 +96,7 @@ const appeared = await waitForStatus(pageUrl, 200, 240000);
 check('站点上出现新文章页面', appeared, pageUrl);
 
 console.log('\n[3] 评论');
-const postSlug = 'hello-world';
+const postSlug = process.env.BLOG_TEST_POST || 'icpc-2026-sy';
 let cRes = null;
 let cBody = {};
 for (let i = 0; i < 8; i++) {

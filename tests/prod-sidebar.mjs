@@ -71,7 +71,7 @@ check('侧边栏有标签', home.includes('sb-tags'));
 check('侧边栏有归档', home.includes('sb-archives'));
 check('侧边栏有统计', home.includes('sb-stats'));
 check('侧边栏有链接', home.includes('sb-links'));
-check('文章页有返回主页按钮', (await (await fetchRetry(ORIGIN + '/posts/hello-world/')).text()).includes('header-home'));
+check('文章页有返回主页按钮', (await (await fetchRetry(ORIGIN + '/posts/icpc-2026-sy/')).text()).includes('header-home'));
 
 console.log('\n[2] 控制面板保存公告');
 const annRes = await signed('POST', '/api/admin/announcement', { content: MARK });
