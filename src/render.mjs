@@ -201,11 +201,14 @@ export function renderSidebar(sidebar, config) {
       '</ul>'
     : '';
 
-  // 友链与外部链接
-  const links = (s.links || []).map((l) =>
-    '<a class="sb-link" href="' + escapeHtml(l.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(l.label) + '</a>'
-  ).join('');
-  const linksBlock = links ? '<div class="sb-links">' + links + '</div>' : '';
+  // Follow Me（社交/订阅）与友链
+  const linkItem = (l) =>
+    '<a class="sb-link" href="' + escapeHtml(l.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(l.label) + '</a>';
+  const allLinks = s.links || [];
+  const followLinks = allLinks.filter((l) => l.group !== 'friends').map(linkItem).join('');
+  const friendLinks = allLinks.filter((l) => l.group === 'friends').map(linkItem).join('');
+  const followBlock = followLinks ? '<div class="sb-links">' + followLinks + '</div>' : '';
+  const friendsBlock = friendLinks ? '<div class="sb-links">' + friendLinks + '</div>' : '<p class="sb-empty">还没有友链</p>';
 
   return '<aside class="sidebar" id="sidebar" aria-label="侧边栏">' +
     '<div class="sb-scroll">' +
@@ -216,7 +219,8 @@ export function renderSidebar(sidebar, config) {
       sidebarSection('标签', tagsBlock) +
       sidebarSection('归档', archiveBlock) +
       (stats ? sidebarSection('统计', stats) : '') +
-      (linksBlock ? sidebarSection('链接', linksBlock) : '') +
+      (followBlock ? sidebarSection('Follow Me', followBlock) : '') +
+      sidebarSection('友链', friendsBlock) +
     '</div>' +
   '</aside>';
 }
@@ -545,7 +549,14 @@ window.BLOG_LINKS = ${safeJson(linkList)};</script>
     <p class="hint">每行一条，格式：<code>名称 网址</code>（用空格分隔）。地址需以 http://、https:// 或 / 开头。</p>
     <form id="links-form" autocomplete="off">
       <div class="field">
-        <textarea id="links-content" rows="8" spellcheck="false" placeholder="GitHub https://github.com/wangif424&#10;RSS /rss.xml"></textarea>
+        <label for="follow-links-content">Follow Me（社交与订阅）</label>
+        <textarea id="follow-links-content" rows="6" spellcheck="false" placeholder="GitHub https://github.com/wangif424&#10;RSS /rss.xml"></textarea>
+        <span class="counter" id="follow-links-counter"></span>
+      </div>
+      <div class="field">
+        <label for="friends-links-content">友链（友情链接）</label>
+        <textarea id="friends-links-content" rows="6" spellcheck="false" placeholder="某某的博客 https://example.com&#10;某某的项目 https://example.com/project"></textarea>
+        <span class="counter" id="friends-links-counter"></span>
       </div>
       <div class="form-foot">
         <span class="counter" id="links-counter"></span>

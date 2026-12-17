@@ -674,15 +674,26 @@ $('#announcement-form').addEventListener('submit', async (ev) => {
 
 // ---------- 侧边栏链接 ----------
 
-const linksContentEl = $('#links-content');
+const followLinksEl = $('#follow-links-content');
+const friendsLinksEl = $('#friends-links-content');
+const followCounterEl = $('#follow-links-counter');
+const friendsCounterEl = $('#friends-links-counter');
 const linksCounterEl = $('#links-counter');
 
-function updateLinksCounter() {
-  const lines = linksContentEl.value.split('\n').filter((l) => l.trim());
-  linksCounterEl.textContent = lines.length ? lines.length + ' 条链接' : '';
+function countLinkLines(el) {
+  return el.value.split('\n').filter((l) => l.trim()).length;
 }
 
-linksContentEl.addEventListener('input', updateLinksCounter);
+function updateLinksCounter() {
+  const follow = countLinkLines(followLinksEl);
+  const friends = countLinkLines(friendsLinksEl);
+  followCounterEl.textContent = follow ? follow + ' 条' : '';
+  friendsCounterEl.textContent = friends ? friends + ' 条' : '';
+  linksCounterEl.textContent = follow + friends ? '共 ' + (follow + friends) + ' 条链接' : '';
+}
+
+followLinksEl.addEventListener('input', updateLinksCounter);
+friendsLinksEl.addEventListener('input', updateLinksCounter);
 
 // 把链接数组还原成「名称 网址」每行一条的文本
 function linksToText(list) {
@@ -723,7 +734,9 @@ $('#links-form').addEventListener('submit', async (ev) => {
   const status = $('#links-status');
   let links;
   try {
-    links = textToLinks(linksContentEl.value);
+    const follow = textToLinks(followLinksEl.value).map((l) => ({ label: l.label, url: l.url, group: 'follow' }));
+    const friends = textToLinks(friendsLinksEl.value).map((l) => ({ label: l.label, url: l.url, group: 'friends' }));
+    links = follow.concat(friends);
   } catch (err) {
     notice(status, err.message, 'error');
     return;
@@ -755,7 +768,9 @@ $('#links-form').addEventListener('submit', async (ev) => {
 // 初始化公告与链接
 annContentEl.value = window.BLOG_ANNOUNCEMENT || '';
 updateAnnCounter();
-linksContentEl.value = linksToText(window.BLOG_LINKS || []);
+const initialLinks = Array.isArray(window.BLOG_LINKS) ? window.BLOG_LINKS : [];
+followLinksEl.value = linksToText(initialLinks.filter((l) => l.group !== 'friends'));
+friendsLinksEl.value = linksToText(initialLinks.filter((l) => l.group === 'friends'));
 updateLinksCounter();
 
 // ---------- 初始化 ----------

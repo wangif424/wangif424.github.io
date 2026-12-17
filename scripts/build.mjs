@@ -238,7 +238,11 @@ async function loadLinks() {
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
     return parsed
-      .map((l) => ({ label: String(l.label || '').trim(), url: String(l.url || '').trim() }))
+      .map((l) => ({
+        label: String(l.label || '').trim(),
+        url: String(l.url || '').trim(),
+        group: l.group === 'friends' ? 'friends' : 'follow'
+      }))
       .filter((l) => l.label && l.url);
   } catch {
     return [];

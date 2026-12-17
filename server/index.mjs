@@ -413,7 +413,7 @@ function validateAnnouncement(data) {
 
 function validateLinks(data) {
   const raw = Array.isArray(data.links) ? data.links : [];
-  if (raw.length > 30) throw httpError(400, '链接最多 30 个');
+  if (raw.length > 50) throw httpError(400, '链接最多 50 个');
   const links = [];
   for (const item of raw) {
     if (!item || typeof item !== 'object') throw httpError(400, '链接格式不合法');
@@ -428,7 +428,9 @@ function validateLinks(data) {
     if (!/^https?:\/\//i.test(url) && !url.startsWith('/')) {
       throw httpError(400, '链接地址只能以 http://、https:// 或 / 开头');
     }
-    links.push({ label, url });
+    // group 区分用途：follow = Follow Me（社交/订阅），friends = 友链
+    const group = item.group === 'friends' ? 'friends' : 'follow';
+    links.push({ label, url, group });
   }
   return { links };
 }
