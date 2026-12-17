@@ -1,5 +1,5 @@
 ---
-title: "个人主页"
+title: "NOI2025-SX-AFO队队长"
 updated: 2026-12-17
 ---
 wangif424
