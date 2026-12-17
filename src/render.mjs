@@ -72,15 +72,17 @@ ${ogUrlTag}
 <a class="skip-link" href="#main">跳到正文</a>
 <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="打开侧边栏" aria-expanded="false">☰</button>
 <header class="site-header">
-  <a class="brand" href="${base}/">${escapeHtml(config.siteName)}</a>
-  <nav class="nav">
-    <a href="${base}/">文章</a>
-    <a href="${base}/tags/">标签</a>
-    <a href="${base}/profile/">个人主页</a>
-    <a href="${base}/rss.xml">RSS</a>
-    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深浅色主题" title="切换深浅色主题">◐</button>
-  </nav>
-  ${stickyHeader ? '<a class="header-home" href="' + base + '/" title="返回主页">← 返回主页</a>' : ''}
+  <div class="header-inner">
+    <a class="brand" href="${base}/">${escapeHtml(config.siteName)}</a>
+    <nav class="nav">
+      <a href="${base}/">文章</a>
+      <a href="${base}/tags/">标签</a>
+      <a href="${base}/profile/">个人主页</a>
+      <a href="${base}/rss.xml">RSS</a>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换深浅色主题" title="切换深浅色主题">◐</button>
+    </nav>
+    ${stickyHeader ? '<a class="header-home" href="' + base + '/" title="返回主页">← 返回主页</a>' : ''}
+  </div>
 </header>
 <div class="layout${sidebar ? ' has-sidebar' : ''}">
 ${sidebar ? renderSidebar(sidebar, config) : ''}
