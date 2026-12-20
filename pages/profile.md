@@ -1,6 +1,6 @@
 ---
 title: "NOI2025-SX-AFO队队长"
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 [![](https://cfrating.baoshuo.dev/rating?username=wangif424)](https://codeforces.com/profile/wangif424)
 
@@ -45,3 +45,5 @@ updated: 2026-12-17
 - 第12届 CCPC 乐山站 铜牌
 
 - 第51届 ICPC 沈阳站 铜牌
+
+- 第51届 ICPC 南昌站 铜牌
