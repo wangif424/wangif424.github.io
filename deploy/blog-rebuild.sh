@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # 拉取 GitHub 最新源码并重建静态站，发布到 /var/www/blog
 # 由 cron 定时触发，或由 blog-api 在写库后即时触发；flock 串行化 + 超时保护，避免卡死
+# 日志写在 /opt/blog-api/data 下：systemd 沙箱只放行了该目录与站点目录
 set -euo pipefail
 SITE=/opt/blog-site
 WEB=/var/www/blog
-LOG=/var/log/blog-rebuild.log
+LOG=/opt/blog-api/data/rebuild.log
 PRIMARY_DOMAIN="${BLOG_PRIMARY_DOMAIN:-blog.wangif424.top}"
+# 接口地址固定走 IP：域名可能被墙，走 IP 才能保证后台与评论始终可用
+API_BASE_OVERRIDE="${BLOG_API_BASE_OVERRIDE:-https://8.210.112.191}"
 
 exec >>"$LOG" 2>&1
 echo "[$(date -Is)] 重建触发（用户 $(id -un)，pid $$）"
@@ -34,6 +37,7 @@ timeout 300 git reset --hard origin/main
 # 服务器侧域名校正：主站固定为 blog.wangif424.top，旧域名已弃用
 if [ -f "$SITE/site.config.json" ]; then
   sed -i "s|https://wangif424\\.top|https://$PRIMARY_DOMAIN|g" "$SITE/site.config.json"
+  sed -i "s|\"apiBase\": \"[^\"]*\"|\"apiBase\": \"$API_BASE_OVERRIDE\"|" "$SITE/site.config.json"
 fi
 
 timeout 900 npm ci --omit=dev --no-audit --no-fund --prefer-offline >/dev/null || timeout 900 npm install --omit=dev --no-audit --no-fund >/dev/null

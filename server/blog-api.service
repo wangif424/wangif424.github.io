@@ -17,8 +17,10 @@ PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=true
 ReadWritePaths=/opt/blog-api/data
-# 写库后需要触发站点重建，允许脚本写入仓库副本、站点目录、日志与锁文件
-ReadWritePaths=/opt/blog-site /var/www/blog /var/log/blog-rebuild.log /var/lock/blog-rebuild.lock
+# 写库后需要触发站点重建，允许脚本写入仓库副本与站点目录
+# 注意：这里只能写目录。写单个文件时，该文件一旦被删除（例如重启后 /run 下的 tmpfs 被清空），
+# systemd 沙箱初始化会失败，导致服务无法启动
+ReadWritePaths=/opt/blog-site /var/www/blog
 
 [Install]
 WantedBy=multi-user.target
